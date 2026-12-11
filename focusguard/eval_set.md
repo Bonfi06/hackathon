@@ -18,7 +18,7 @@ Il consenso si chiede a voce prima di registrare e si segna qui. Chi lo ritira f
 
 | ID | Consenso (sì, ora) | Occhiali da vista | s1 | s2 | s3 | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| p01 |  |  |  |  |  |  |
+| p01 |  | sì, anche in `s1` | ✅ 18/18 tratti | non registrabile in aula | — (già con occhiali in `s1`) | `s1` registrata con gli occhiali da vista, che p01 porta sempre |
 | p02 |  |  |  |  |  |  |
 | p03 |  |  |  |  |  |  |
 | p04 |  |  |  |  |  |  |
@@ -84,6 +84,8 @@ Perché quest'ordine:
 `python -m src.record_guided --participant p0X --session s2 --source http://172.20.10.1:4747/video`
 
 Calibrazione di 10 s con la luce normale; nella prima pausa si spegne la luce; poi C10 → C11. La finestra si chiude da sola.
+
+**In aula (G1) non si può spegnere la luce**: `s2` non è stata registrata. C10 e C11 restano fuori dall'eval set e il comportamento con poca luce **non è misurato**: va scritto tra i limiti nel README. Un primo tentativo interrotto dopo 28 s è in `data/recordings_scartate/`.
 La calibrazione con la luce normale simula la luce che cala durante una sessione vera.
 
 ### Sessione `s3`, occhiali (circa 1,5 minuti)

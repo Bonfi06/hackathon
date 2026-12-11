@@ -29,6 +29,7 @@ GET_READY_S = 10      # countdown before anything is recorded
 CALIBRATION_S = 10    # first recorded seconds: eyes open, looking at the screen (label -1)
 PAUSE_S = 3           # between cases (label -1): time to switch action and read the next instruction
 OPEN_RETRIES = 5      # attempts to open the camera before giving up
+LIGHT_OFF_PAUSE_S = 15   # s2 only: first pause, long enough to reach the switch and turn the light off
 # Case -> (seconds, instruction). ASCII only: cv2.putText cannot draw accents. Durations from eval_set.md.
 CASES = {
     "C01": (30, "LEGGI il testo sullo schermo"),
@@ -47,7 +48,7 @@ CASES = {
 }
 SESSION_NOTES = {
     "s1": "Luce normale. Telefono personale sul tavolo, a destra.",
-    "s2": "Calibrazione con la luce accesa: spegni la luce nella prima pausa.",
+    "s2": "Calibrazione con la luce accesa: spegni la luce nella prima pausa (15 s).",
     "s3": "Indossa gli occhiali da vista PRIMA di iniziare.",
 }
 
@@ -59,8 +60,11 @@ def build_schedule(session: str) -> list[tuple[float, float, int, str, str]]:
     cases = CASE_ORDER[session]
     for i, case in enumerate(cases):
         dur, text = CASES[case]
-        sched.append((t, t + PAUSE_S, UNLABELED, "PAUSA", "PROSSIMO: " + text))
-        t += PAUSE_S
+        pause, prefix = PAUSE_S, "PROSSIMO: "
+        if session == "s2" and i == 0:
+            pause, prefix = LIGHT_OFF_PAUSE_S, "SPEGNI LA LUCE e torna a sederti. PROSSIMO: "
+        sched.append((t, t + pause, UNLABELED, "PAUSA", prefix + text))
+        t += pause
         sched.append((t, t + dur, CASE_LABEL[case], case, text))
         t += dur
     sched.append((t, t + PAUSE_S, UNLABELED, "FINE", "FINE: resta seduto, sto salvando"))
