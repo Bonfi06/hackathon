@@ -30,8 +30,13 @@ from src.temporal import TEMPORAL_COLUMNS, TemporalState
 UNLABELED = -1
 META_COLUMNS = ["timestamp", "participant_id", "session_id", "label"]
 # Derived channel -> columns it needs
-DERIVED_CHANNELS = {"ear_rel": ["ear", "ear_closed_thr"], "dyaw": ["yaw", "face_present"],
-                    "dpitch": ["pitch", "face_present"]}
+DERIVED_CHANNELS = {
+    "ear_rel": ["ear", "ear_closed_thr"],
+    "dyaw": ["yaw", "face_present"],
+    "dpitch": ["pitch", "face_present"],
+    "bs_eyeBlink": ["bs_eyeBlinkLeft", "bs_eyeBlinkRight"],
+    "bs_eyeLookDown": ["bs_eyeLookDownLeft", "bs_eyeLookDownRight"],
+}
 
 
 # ---------------------------------------------------------------- loading
@@ -82,8 +87,8 @@ def check_columns(name: str, df: pd.DataFrame, channels: list[str]) -> None:
 
 
 def add_derived_channels(df: pd.DataFrame, cfg: dict[str, Any]) -> pd.DataFrame:
-    """ear_rel, dyaw, dpitch. Uses only the first calibration.duration_s of the session, like the live calibration,
-    so the same function works in live on the session buffer (from its start)."""
+    """ear_rel, dyaw, dpitch, plus L/R mean blendshapes (T27 symmetry). Uses only the first calibration.duration_s
+    of the session, like the live calibration, so the same function works in live on the session buffer."""
     out = df.copy()
     ear_base = out["ear_closed_thr"] / cfg["calibration"]["ear_closed_ratio"]
     out["ear_rel"] = out["ear"] / ear_base
@@ -92,6 +97,10 @@ def add_derived_channels(df: pd.DataFrame, cfg: dict[str, Any]) -> pd.DataFrame:
     for col, new in (("yaw", "dyaw"), ("pitch", "dpitch")):
         ref = out.loc[first, col].median() if first.any() else np.nan
         out[new] = out[col] - (0.0 if pd.isna(ref) else ref)
+    for new, pair in (("bs_eyeBlink", ("bs_eyeBlinkLeft", "bs_eyeBlinkRight")),
+                      ("bs_eyeLookDown", ("bs_eyeLookDownLeft", "bs_eyeLookDownRight"))):
+        if all(c in out.columns for c in pair):
+            out[new] = out[list(pair)].mean(axis=1)
     return out
 
 

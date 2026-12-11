@@ -116,11 +116,9 @@ dataset:
     - roll
     - gaze_h
     - gaze_v
-    - bs_eyeBlinkLeft
-    - bs_eyeBlinkRight
+    - bs_eyeBlink                 # derived: mean of Left/Right (T27 symmetry, robust to mirrored cameras)
     - bs_jawOpen
-    - bs_eyeLookDownLeft
-    - bs_eyeLookDownRight
+    - bs_eyeLookDown              # derived: mean of Left/Right (T27 symmetry, robust to mirrored cameras)
     - eyes_closed
     - perclos                     # 60 s context the 3 s window alone would not see
     - blinks_per_min
