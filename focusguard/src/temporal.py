@@ -184,7 +184,16 @@ class TemporalState:
         mar = f["mar"]
         mouth_open = face and not _isnan(mar) and mar > tc["yawn_mar"]
         after_yawn = mouth_open or t - self._last_yawn_t <= tc["yawn_grace_s"]
-        eyes_closed = low_ear and (not pitch_down or head_fallen or after_yawn)
+        # T29: looking down at a phone with the eyes only (head still) half-lowers the eyelids: the EAR drops
+        # below the closed threshold but stays well above a real closure (dev set medians: phone 0.16, slow
+        # blinks 0.08, closures 0.06). A half-closed eye looking down is off-screen, not closed. Real closures
+        # go below squint_ear_ratio * calibrated EAR; head fallen and yawns keep the closed-eye reading (C09).
+        squint_down = False
+        if low_ear and self.calibrated and not _isnan(self.ear_base) and not (head_fallen or after_yawn):
+            downs = [v for v in (f.get("bs_eyeLookDownLeft"), f.get("bs_eyeLookDownRight")) if not _isnan(v)]
+            squint_down = (f["ear"] >= tc["squint_ear_ratio"] * self.ear_base
+                           and bool(downs) and float(np.mean(downs)) > tc["squint_look_down"])
+        eyes_closed = low_ear and not squint_down and (not pitch_down or head_fallen or after_yawn)
         looking_down = low_ear and not eyes_closed
         # Blinks and prolonged closures
         if eyes_closed:
