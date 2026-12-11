@@ -277,7 +277,7 @@ def main() -> None:
     cfg = load_config()
 
     sessions = (synthetic_sessions(cfg)["recordings"] if args.synthetic
-                else load_sessions(cfg["dataset"]["recordings_dir"]))
+                else load_sessions(cfg["dataset"]["recordings_dir"], cfg))
     if not sessions:
         print(f"no recordings in {cfg['dataset']['recordings_dir']}: run src.record following eval_set.md")
         return

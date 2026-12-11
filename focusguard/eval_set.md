@@ -52,7 +52,7 @@ Nota: la prima prova di `p01` è stata fatta con `src/record.py` e i tasti premu
 | C02 | attento | Scorre una pagina con il mouse guardando lo schermo, piccoli movimenti della testa | 30 s | Movimenti normali che non devono contare come distrazione |
 | C03 | distratto | Prende il telefono e lo usa, testa abbassata | 20 s | Posa della testa e sguardo in basso |
 | C04 | distratto | Gira la testa di lato come per parlare con qualcuno | 20 s | Yaw oltre la soglia |
-| C05 | distratto | Si alza ed esce dall'inquadratura | 20 s | Volto assente per più di 3 s |
+| C05 | distratto | Si alza ed esce dall'inquadratura | 20 s | Volto assente per più di 1,5 s (`rules.distracted_face_absent_s`) |
 | C06 | distratto | Guarda il telefono appoggiato sul tavolo **solo con gli occhi**, testa ferma | 20 s | **Difficile**: solo iride e blendshape `eyeLookDown` |
 | C07 | affaticato | Ammiccamenti lenti (0,5–1 s) e occhi socchiusi | 30 s | EAR e PERCLOS |
 | C08 | affaticato | Chiusure prolungate di 1–2 s ogni 4–5 s | 20 s | Chiusura prolungata recente |

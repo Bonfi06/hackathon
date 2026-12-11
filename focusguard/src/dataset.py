@@ -25,7 +25,7 @@ import pandas as pd
 
 from src.config import load_config, resolve_path
 from src.features import feature_columns
-from src.temporal import TEMPORAL_COLUMNS
+from src.temporal import TEMPORAL_COLUMNS, TemporalState
 
 UNLABELED = -1
 META_COLUMNS = ["timestamp", "participant_id", "session_id", "label"]
@@ -35,12 +35,34 @@ DERIVED_CHANNELS = {"ear_rel": ["ear", "ear_closed_thr"], "dyaw": ["yaw", "face_
 
 
 # ---------------------------------------------------------------- loading
-def load_sessions(directory: str | Path) -> list[tuple[str, pd.DataFrame]]:
-    """(file name, DataFrame sorted by timestamp) for every *.parquet in the directory (one file = one session)."""
+def recompute_temporal(df: pd.DataFrame, cfg: dict[str, Any]) -> pd.DataFrame:
+    """Overwrite every TEMPORAL_COLUMNS column by replaying a fresh TemporalState on the raw per-frame features.
+
+    Same loop as replay_rules in src/evaluate.py and as live: the signals always follow the current temporal.py and
+    config, whatever version wrote the parquet (so a temporal fix needs no re-extraction of RLDD or re-recording).
+    """
+    out = df.sort_values("timestamp").reset_index(drop=True)
+    ts = TemporalState(cfg)
+    t = out["timestamp"].to_numpy(float)
+    feats = out[feature_columns(cfg)].to_dict("records")
+    sigs = [ts.update(t[i], f) for i, f in enumerate(feats)]
+    recomputed = pd.DataFrame(sigs, columns=TEMPORAL_COLUMNS, index=out.index)
+    out[TEMPORAL_COLUMNS] = recomputed
+    return out
+
+
+def load_sessions(directory: str | Path, cfg: dict[str, Any] | None = None) -> list[tuple[str, pd.DataFrame]]:
+    """(file name, DataFrame sorted by timestamp) for every *.parquet in the directory (one file = one session).
+
+    With cfg and dataset.recompute_temporal true, the temporal columns are recomputed (recompute_temporal).
+    """
     root = resolve_path(str(directory))
+    recompute = cfg is not None and bool(cfg["dataset"].get("recompute_temporal", False))
     sessions = []
     for path in sorted(root.glob("*.parquet")):
         df = pd.read_parquet(path).sort_values("timestamp").reset_index(drop=True)
+        if recompute:
+            df = recompute_temporal(df, cfg)
         sessions.append((path.name, df))
     return sessions
 
@@ -184,7 +206,7 @@ def build_windows(sessions: list[tuple[str, pd.DataFrame]], cfg: dict[str, Any])
 def load_windows(kind: str, cfg: dict[str, Any]) -> WindowSet:
     """kind = "rldd" (training) or "recordings" (eval set)."""
     key = {"rldd": "rldd_dir", "recordings": "recordings_dir"}[kind]
-    return build_windows(load_sessions(cfg["dataset"][key]), cfg)
+    return build_windows(load_sessions(cfg["dataset"][key], cfg), cfg)
 
 
 def to_fatigue_binary(y: np.ndarray) -> np.ndarray:
