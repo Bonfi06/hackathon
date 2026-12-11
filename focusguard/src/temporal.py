@@ -61,6 +61,7 @@ class TemporalState:
         self._last_long_closure_t = -1e9
         self._yawn_since: float | None = None
         self._fallen_since: float | None = None
+        self._last_yawn_t = -1e9
         self._yawn_counted = False
         self._last_face_t: float | None = None
         self._start_t: float | None = None
@@ -100,13 +101,19 @@ class TemporalState:
             self.calibrated = True
 
     # ---------- per frame ----------
-    def is_off_screen(self, f: dict[str, float], eyes_closed: bool, ignore_pitch: bool = False) -> bool:
-        """Head turned/tilted, or iris (not usable with closed eyes) away from the screen."""
+    def is_off_screen(self, f: dict[str, float], eyes_closed: bool, ignore_pitch: bool = False,
+                      head_turn_only: bool = False) -> bool:
+        """Head turned/tilted, or iris (not usable with closed eyes) away from the screen.
+
+        head_turn_only: only a turned head counts (yawning: the head tilts and the eyes squint).
+        """
         if f["face_present"] < 0.5:
             return True
         tc = self.tc
         if abs(f["yaw"] - self.yaw0) > tc["offscreen_yaw_deg"]:
             return True
+        if head_turn_only:
+            return False
         if not ignore_pitch and abs(f["pitch"] - self.pitch0) > tc["offscreen_pitch_deg"]:
             return True
         if not eyes_closed:
@@ -145,7 +152,14 @@ class TemporalState:
         else:
             self._fallen_since = None
         head_fallen = self._fallen_since is not None and t - self._fallen_since >= tc["closed_head_fallen_min_s"]
-        eyes_closed = low_ear and (not pitch_down or head_fallen)
+        # Yawning tilts the head back and squints the eyes, then the head drops with the eyes half closed (C09, T37).
+        # While the mouth is wide open and for yawn_grace_s after a counted yawn, only a turned head (or no face)
+        # is off-screen, and low-EAR frames count as closed. The grace period starts only from counted yawns
+        # (MAR high for yawn_min_s): single noisy MAR frames (e.g. leaving the frame) do not extend it.
+        mar = f["mar"]
+        mouth_open = face and not _isnan(mar) and mar > tc["yawn_mar"]
+        after_yawn = mouth_open or t - self._last_yawn_t <= tc["yawn_grace_s"]
+        eyes_closed = low_ear and (not pitch_down or head_fallen or after_yawn)
         looking_down = low_ear and not eyes_closed
         # Blinks and prolonged closures
         if eyes_closed:
@@ -168,17 +182,18 @@ class TemporalState:
             self.perclos_win.add(t, 1.0 if eyes_closed else 0.0)
         self.perclos_win.prune(t)
 
-        off = looking_down or self.is_off_screen(f, eyes_closed, ignore_pitch=head_fallen)
+        off = looking_down or self.is_off_screen(f, eyes_closed, ignore_pitch=head_fallen, head_turn_only=after_yawn)
         self.offscreen_win.add(t, 1.0 if off else 0.0)
 
         # Yawns: MAR above threshold for yawn_min_s, counted once per episode
-        mar = f["mar"]
-        if face and not _isnan(mar) and mar > tc["yawn_mar"]:
+        if mouth_open:
             if self._yawn_since is None:
                 self._yawn_since, self._yawn_counted = t, False
             if not self._yawn_counted and t - self._yawn_since >= tc["yawn_min_s"]:
                 self.yawn_events.add(t, 1.0)
                 self._yawn_counted = True
+            if self._yawn_counted:
+                self._last_yawn_t = t   # the grace period runs from the end of the yawn
         else:
             self._yawn_since = None
         self.yawn_events.prune(t)
