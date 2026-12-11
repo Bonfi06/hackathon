@@ -3,7 +3,7 @@
 Protocollo, metrica e baseline in `eval_set.md`. La parte tra i marcatori è generata da `python -m src.evaluate`; il resto si scrive a mano.
 
 <!-- evaluate.py:start -->
-Generato da `python -m src.evaluate` il 2026-12-11 17:07, commit `7720543`, 4 file, 2775 finestre valutate, modelli: RF LOPO `fatigue_rf_without_{participant}.joblib`, 1D-CNN LOPO `fatigue_cnn_without_{participant}.pt`.
+Generato da `python -m src.evaluate` il 2026-12-11 17:17, commit `e4be2b8`, 5 file, 2873 finestre valutate, modelli: RF LOPO `fatigue_rf_without_{participant}.joblib`, 1D-CNN LOPO `fatigue_cnn_without_{participant}.pt`.
 
 ## Numero principale (sessione `s1`, 2775 finestre, 4 persone)
 
@@ -100,7 +100,10 @@ Mediana dei secondi tra il bip che apre il caso e il primo frame in cui lo stato
 
 ## Casi limite (`s2` luce scarsa, `s3` occhiali): a parte, non entrano nel numero principale
 
-Nessuna registrazione dei casi limite.
+| Caso | Atteso | Finestre | classe più frequente (affaticato) | rules | rules + RandomForest (RLDD + dev) | rules + 1D-CNN (RLDD + dev) |
+| --- | --- | --- | --- | --- | --- | --- |
+| C12 | attento | 49 | 0.000 | 1.000 | 1.000 | 1.000 |
+| C13 | affaticato | 49 | 1.000 | 1.000 | 1.000 | 1.000 |
 
 ## Caso di errore da spiegare
 
