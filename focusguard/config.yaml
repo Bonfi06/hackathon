@@ -47,6 +47,7 @@ temporal:
   yawn_mar: 0.6          # MAR above this...
   yawn_min_s: 1.5        # ...for at least this long = one yawn
   yawn_window_s: 120
+  yawn_grace_s: 15      # T37: while the mouth is wide open and this long after a counted yawn, only a turned head is off-screen and low EAR is closed eyes (C09)
   head_drop_deg: 15      # pitch this many degrees below the calibrated pitch = head dropping
   head_drop_window_s: 5
   head_drop_fraction: 0.8
