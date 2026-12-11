@@ -1,4 +1,4 @@
-"""Measure on the eval set (data/recordings, team only): most frequent class vs rules vs rules + 1D-CNN.
+"""Measure on the eval set (data/recordings, team only): most frequent class vs rules vs rules + RF vs rules + 1D-CNN.
 
 Protocol and metric are frozen in eval_set.md:
 - windows of 3 s, hop 0.5 s, from src/dataset.py (same labels and exclusions);
@@ -9,13 +9,15 @@ Systems, all evaluated at the end of each window, exactly as the live demo would
 1. most frequent class among the eval windows;
 2. rules: TemporalState + RuleClassifier replayed on the whole file from its start with the current config.yaml,
    stable state (after hysteresis) at the last frame of the window;
-3. rules + model: every hop the model sees the last window_s seconds; distratto from the raw rules wins, otherwise
+3. rules + RandomForest: intermediate ML baseline on per-window summary stats (mean/std/min/max); same rule priority
+   for distratto and same hysteresis. Skipped if models/fatigue_rf.joblib is missing.
+4. rules + 1D-CNN: every hop the model sees the last window_s seconds; distratto from the raw rules wins, otherwise
    attento/affaticato from P(affaticato) > model.fatigue_threshold; the same hysteresis on the combined state.
-   Skipped (rows 1 and 2 only) if models/fatigue_cnn.pt is missing.
+   Skipped if models/fatigue_cnn.pt is missing.
 Results go between the evaluate.py markers in risultati.md; text written by hand outside the markers is kept.
 
 Run:        python -m src.evaluate
-Quick test: python -m src.evaluate --synthetic [--checkpoint <temp .pt from `python -m src.train --synthetic`>]
+Quick test: python -m src.evaluate --synthetic [--checkpoint <temp .pt>] [--rf-checkpoint <temp .joblib>]
 """
 from __future__ import annotations
 
@@ -78,9 +80,9 @@ def model_track(df: pd.DataFrame, cfg: dict[str, Any], predictor) -> tuple[np.nd
 
 
 def combine(t: np.ndarray, raw_rules: np.ndarray, t_model: np.ndarray, p_model: np.ndarray,
-            cfg: dict[str, Any]) -> np.ndarray:
+            cfg: dict[str, Any], threshold: float | None = None) -> np.ndarray:
     """Stable combined state per frame: distratto from the rules wins, else the latest model output; hysteresis."""
-    thr = float(cfg["model"]["fatigue_threshold"])
+    thr = float(cfg["model"]["fatigue_threshold"] if threshold is None else threshold)
     hyst = Hysteresis(cfg["rules"]["hysteresis_s"])
     j = np.searchsorted(t_model, t, side="right") - 1          # latest model output at or before each frame
     out = np.zeros(len(t), int)
@@ -101,16 +103,24 @@ def at_window_end(t: np.ndarray, state: np.ndarray, t_end: np.ndarray) -> np.nda
 
 
 def predict_all(sessions: list[tuple[str, pd.DataFrame]], ws: WindowSet, cfg: dict[str, Any],
-                predictor) -> dict[str, np.ndarray]:
+                predictor=None, rf_predictor=None) -> dict[str, np.ndarray]:
     preds = {"rules": np.zeros(len(ws), int)}
+    if rf_predictor is not None:
+        preds["rules + RandomForest"] = np.zeros(len(ws), int)
     if predictor is not None:
         preds["rules + 1D-CNN"] = np.zeros(len(ws), int)
+    rf_thr = float(cfg.get("rf", {}).get("fatigue_threshold", cfg["model"]["fatigue_threshold"]))
     for name, df in sessions:
         m = ws.source == name
         if not m.any():
             continue
         t, raw, stable = replay_rules(df, cfg)
         preds["rules"][m] = at_window_end(t, stable, ws.t_end[m])
+        if rf_predictor is not None:
+            t_rf, p_rf = model_track(df, cfg, rf_predictor)
+            preds["rules + RandomForest"][m] = at_window_end(
+                t, combine(t, raw, t_rf, p_rf, cfg, threshold=rf_thr), ws.t_end[m]
+            )
         if predictor is not None:
             t_model, p_model = model_track(df, cfg, predictor)
             preds["rules + 1D-CNN"][m] = at_window_end(t, combine(t, raw, t_model, p_model, cfg), ws.t_end[m])
@@ -258,9 +268,10 @@ def git_head() -> str:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Evaluate baseline, rules and rules + 1D-CNN on the eval set")
+    parser = argparse.ArgumentParser(description="Evaluate baseline, rules, rules + RF and rules + 1D-CNN on the eval set")
     parser.add_argument("--synthetic", action="store_true", help="fake recordings; prints the report, writes nothing")
-    parser.add_argument("--checkpoint", help="override model.checkpoint")
+    parser.add_argument("--checkpoint", help="override model.checkpoint (1D-CNN)")
+    parser.add_argument("--rf-checkpoint", help="override rf.checkpoint (RandomForest)")
     parser.add_argument("--out", default="risultati.md")
     args = parser.parse_args()
     cfg = load_config()
@@ -279,13 +290,27 @@ def main() -> None:
         from src.model import FatiguePredictor
         predictor = FatiguePredictor(ckpt)
     else:
-        print(f"(no model at {ckpt}: only most frequent class and rules)")
+        print(f"(no 1D-CNN model at {ckpt}: skipping rules + 1D-CNN)")
+
+    rf_ckpt_cfg = cfg.get("rf", {}).get("checkpoint", "models/fatigue_rf.joblib")
+    rf_ckpt = resolve_path(args.rf_checkpoint or rf_ckpt_cfg)
+    rf_predictor = None
+    if rf_ckpt.exists():
+        from src.train_rf import RandomForestFatiguePredictor
+        rf_predictor = RandomForestFatiguePredictor(rf_ckpt)
+    else:
+        print(f"(no RandomForest model at {rf_ckpt}: skipping rules + RandomForest)")
 
     t0 = time.time()
-    preds = predict_all(sessions, ws, cfg, predictor)
+    preds = predict_all(sessions, ws, cfg, predictor=predictor, rf_predictor=rf_predictor)
+    models_used = []
+    if rf_predictor:
+        models_used.append(f"RF `{rf_ckpt.name}`")
+    if predictor:
+        models_used.append(f"1D-CNN `{ckpt.name}`")
+    models_txt = ", ".join(models_used) if models_used else "nessuno"
     note = (f"Generato da `python -m src.evaluate` il {time.strftime('%Y-%m-%d %H:%M')}, commit `{git_head()}`, "
-            f"{len(sessions)} file, {len(ws)} finestre valutate, modello: "
-            f"{'`' + ckpt.name + '`' if predictor else 'assente'}.")
+            f"{len(sessions)} file, {len(ws)} finestre valutate, modelli: {models_txt}.")
     warns = protocol_warnings(sessions, ws, cfg)
     if warns:
         note += "\n\n**Attenzione, registrazioni diverse dal protocollo:**\n" + "\n".join(f"- {w}" for w in warns)
