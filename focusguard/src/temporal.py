@@ -73,12 +73,21 @@ class TemporalState:
         """Start (or restart, key "c") the automatic calibration."""
         self.calibrated = False
         self._cal_start: float | None = None
-        self._cal_samples: dict[str, list[float]] = {"ear": [], "yaw": [], "pitch": [], "gaze_h": []}
+        self._cal_samples: dict[str, list[float]] = {
+            "ear": [], "yaw": [], "pitch": [], "gaze_h": [], "look_down": [], "blink": [],
+        }
         self.ear_closed = self.cal_cfg["default_ear_closed"]
         self.ear_base = float("nan")
         self.yaw0 = 0.0
         self.pitch0 = 0.0
         self.gaze_h0 = 0.5
+        self.look_down0 = 0.0
+        self.blink0 = 0.0
+
+    @staticmethod
+    def _mean_pair(f: dict[str, float], a: str, b: str) -> float:
+        vals = [v for v in (f.get(a), f.get(b)) if not _isnan(v)]
+        return float(np.mean(vals)) if vals else float("nan")
 
     def calibration_progress(self, t: float) -> float:
         if self.calibrated or self._cal_start is None:
@@ -89,9 +98,15 @@ class TemporalState:
         if self._cal_start is None:
             self._cal_start = t
         if f["face_present"] >= 0.5:
-            for k in self._cal_samples:
+            for k in ("ear", "yaw", "pitch", "gaze_h"):
                 if not _isnan(f[k]):
                     self._cal_samples[k].append(f[k])
+            ld = self._mean_pair(f, "bs_eyeLookDownLeft", "bs_eyeLookDownRight")
+            if not _isnan(ld):
+                self._cal_samples["look_down"].append(ld)
+            bl = self._mean_pair(f, "bs_eyeBlinkLeft", "bs_eyeBlinkRight")
+            if not _isnan(bl):
+                self._cal_samples["blink"].append(bl)
         if t - self._cal_start >= self.cal_cfg["duration_s"]:
             ears = self._cal_samples["ear"]
             if len(ears) >= self.cal_cfg["min_frames"]:
@@ -100,6 +115,10 @@ class TemporalState:
                 self.yaw0 = float(np.median(self._cal_samples["yaw"]))
                 self.pitch0 = float(np.median(self._cal_samples["pitch"]))
                 self.gaze_h0 = float(np.median(self._cal_samples["gaze_h"]))
+                if self._cal_samples["look_down"]:
+                    self.look_down0 = float(np.median(self._cal_samples["look_down"]))
+                if self._cal_samples["blink"]:
+                    self.blink0 = float(np.median(self._cal_samples["blink"]))
             self.calibrated = True
 
     # ---------- per frame ----------
@@ -121,9 +140,13 @@ class TemporalState:
         if not eyes_closed:
             if not _isnan(f["gaze_h"]) and abs(f["gaze_h"] - self.gaze_h0) > tc["offscreen_gaze_h"]:
                 return True
-            downs = [v for v in (f.get("bs_eyeLookDownLeft"), f.get("bs_eyeLookDownRight")) if not _isnan(v)]
-            if downs and float(np.mean(downs)) > tc["offscreen_look_down"]:
-                return True
+            ld = self._mean_pair(f, "bs_eyeLookDownLeft", "bs_eyeLookDownRight")
+            if not _isnan(ld):
+                if self.calibrated and "offscreen_look_down_rel" in tc:
+                    if ld - self.look_down0 > tc["offscreen_look_down_rel"]:
+                        return True
+                elif ld > tc["offscreen_look_down"]:
+                    return True
         return False
 
     def update(self, t: float, f: dict[str, float]) -> dict[str, float]:

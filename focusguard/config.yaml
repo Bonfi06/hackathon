@@ -59,7 +59,8 @@ temporal:
   offscreen_yaw_deg: 25
   offscreen_pitch_deg: 20
   offscreen_gaze_h: 0.18     # |iris horizontal ratio - calibrated ratio|
-  offscreen_look_down: 0.55  # mean eyeLookDown blendshape (looking at a phone on the desk)
+  offscreen_look_down: 0.55  # mean eyeLookDown blendshape before calibration completes
+  offscreen_look_down_rel: 0.35  # T28: mean eyeLookDown minus calibrated median (dev set grid 0.15-0.45)
   offscreen_run_gap_s: 0.6   # T30: on-screen blips up to this long do not end a continuous off-screen stretch (dev set: 0.3 / 0.6 / 1.0)
 
 rules:
@@ -119,9 +120,9 @@ dataset:
     - roll
     - gaze_h
     - gaze_v
-    - bs_eyeBlink                 # derived: mean of Left/Right (T27 symmetry, robust to mirrored cameras)
+    - dbs_eyeBlink                # derived: mean L/R eyeBlink minus calibrated median (T27 symmetry + T28 calibration)
     - bs_jawOpen
-    - bs_eyeLookDown              # derived: mean of Left/Right (T27 symmetry, robust to mirrored cameras)
+    - dbs_eyeLookDown             # derived: mean L/R eyeLookDown minus calibrated median (T27 symmetry + T28 calibration)
     - eyes_closed
     - perclos                     # 60 s context the 3 s window alone would not see
     - blinks_per_min
