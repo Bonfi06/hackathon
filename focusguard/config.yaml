@@ -52,6 +52,8 @@ temporal:
   head_drop_fraction: 0.8
   closed_pitch_down_deg: 5   # T05: low EAR with head pitched down more than this = looking at phone (off-screen), not closed eyes
   pitch_down_sign: 1    # T05 verified: pitch increases when looking down (+44 deg head down, +11 deg at the phone)
+  closed_head_fallen_deg: 22 # T35: low EAR with head pitched down more than this ...
+  closed_head_fallen_min_s: 2 # ... continuously for this long = head fallen asleep (C09, fatigue), not a phone (phone runs above 22 deg: max 0.9 s; head drops: 3-15 s)
   # Off-screen (no calibration needed beyond the automatic 10 s)
   offscreen_yaw_deg: 25
   offscreen_pitch_deg: 20

@@ -60,6 +60,7 @@ class TemporalState:
         self._closed_since: float | None = None
         self._last_long_closure_t = -1e9
         self._yawn_since: float | None = None
+        self._fallen_since: float | None = None
         self._yawn_counted = False
         self._last_face_t: float | None = None
         self._start_t: float | None = None
@@ -99,14 +100,14 @@ class TemporalState:
             self.calibrated = True
 
     # ---------- per frame ----------
-    def is_off_screen(self, f: dict[str, float], eyes_closed: bool) -> bool:
+    def is_off_screen(self, f: dict[str, float], eyes_closed: bool, ignore_pitch: bool = False) -> bool:
         """Head turned/tilted, or iris (not usable with closed eyes) away from the screen."""
         if f["face_present"] < 0.5:
             return True
         tc = self.tc
         if abs(f["yaw"] - self.yaw0) > tc["offscreen_yaw_deg"]:
             return True
-        if abs(f["pitch"] - self.pitch0) > tc["offscreen_pitch_deg"]:
+        if not ignore_pitch and abs(f["pitch"] - self.pitch0) > tc["offscreen_pitch_deg"]:
             return True
         if not eyes_closed:
             if not _isnan(f["gaze_h"]) and abs(f["gaze_h"] - self.gaze_h0) > tc["offscreen_gaze_h"]:
@@ -132,10 +133,20 @@ class TemporalState:
         low_ear = face and not _isnan(f["ear"]) and f["ear"] < self.ear_closed
         # Looking down at a phone/desk lowers the eyelid: EAR and the eyeBlink blendshape look like closed eyes
         # (T05 measurements). Head pitched down = looking down (off-screen), not closed eyes.
-        pitch_down = (face and not _isnan(f["pitch"])
-                      and tc["pitch_down_sign"] * (f["pitch"] - self.pitch0) > tc["closed_pitch_down_deg"])
-        looking_down = low_ear and pitch_down
-        eyes_closed = low_ear and not pitch_down
+        d_pitch = (tc["pitch_down_sign"] * (f["pitch"] - self.pitch0)
+                   if face and not _isnan(f["pitch"]) else math.nan)
+        pitch_down = not _isnan(d_pitch) and d_pitch > tc["closed_pitch_down_deg"]
+        # Head fallen far forward with low EAR for a while = falling asleep (C09), not a phone: holding a phone
+        # the head stays higher and only crosses the threshold for short moments (T35 measurements).
+        # Such frames are closed eyes, and the pitch does not make them off-screen.
+        if low_ear and not _isnan(d_pitch) and d_pitch > tc["closed_head_fallen_deg"]:
+            if self._fallen_since is None:
+                self._fallen_since = t
+        else:
+            self._fallen_since = None
+        head_fallen = self._fallen_since is not None and t - self._fallen_since >= tc["closed_head_fallen_min_s"]
+        eyes_closed = low_ear and (not pitch_down or head_fallen)
+        looking_down = low_ear and not eyes_closed
         # Blinks and prolonged closures
         if eyes_closed:
             self._closed_frames += 1
@@ -157,7 +168,7 @@ class TemporalState:
             self.perclos_win.add(t, 1.0 if eyes_closed else 0.0)
         self.perclos_win.prune(t)
 
-        off = looking_down or self.is_off_screen(f, eyes_closed)
+        off = looking_down or self.is_off_screen(f, eyes_closed, ignore_pitch=head_fallen)
         self.offscreen_win.add(t, 1.0 if off else 0.0)
 
         # Yawns: MAR above threshold for yawn_min_s, counted once per episode
