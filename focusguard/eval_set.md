@@ -99,7 +99,7 @@ La registra chi porta occhiali da vista. Se nel gruppo non li porta nessuno, si 
 
 ## Come si valuta
 
-- **Finestre**: 3 s con passo 0,5 s, calcolate separatamente per ogni file. L'etichetta di una finestra è la classe maggioritaria. Sono escluse le finestre con più del 20% di frame `-1` (calibrazione e pause di 2 s tra un caso e l'altro).
+- **Finestre** (`src/dataset.py`): 3 s con passo 0,5 s, calcolate separatamente per ogni file dopo averlo ricampionato a 15 fps sui suoi timestamp. L'etichetta di una finestra è la classe maggioritaria. Contano come `-1` anche i frame a meno di 1 s da un cambio di etichetta (ritardo del tasto dell'operatore) e i buchi della camera oltre 0,5 s. Sono escluse le finestre con più del 20% di frame `-1` (calibrazione, pause di 2 s tra un caso e l'altro, margini).
 - **Sistemi a confronto** (stessa funzione che la demo chiama in live):
   1. **classe più frequente**, cioè la classe più frequente tra le finestre dell'eval set: è il limite inferiore;
   2. **regole a soglie** con isteresi: lo stato stabile all'ultimo frame della finestra. I segnali temporali si ricalcolano facendo girare `TemporalState` e `RuleClassifier` sul file dall'inizio, con la config corrente, come in live;
