@@ -75,6 +75,11 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
+- OpenCV arriva con mediapipe (`opencv-contrib-python`): non installare anche `opencv-python`, perché due `cv2` vanno in conflitto. Chi li ha entrambi (venv creati prima di questa modifica) deve lanciare:
+  ```
+  pip uninstall -y opencv-python
+  pip install --force-reinstall opencv-contrib-python
+  ```
 - Il modello `models/face_landmarker.task` si scarica automaticamente al primo avvio.
 - Tutte le soglie e i parametri di camera, segnali, regole, dataset e registrazione sono in [`config.yaml`](config.yaml).
 - Di default `camera.source` punta allo stream DroidCam su hotspot iPhone (`http://172.20.10.1:4747/video`); su Windows `use_dshow: false` abilita Media Foundation (30 fps invece dei ~10 fps di DirectShow sulla webcam del portatile).
