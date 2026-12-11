@@ -12,7 +12,7 @@ Chi lavora o studia a lungo al PC spesso non si accorge di quando perde l'attenz
 Camera (telefono / webcam)
   └─► MediaPipe FaceLandmarker (Tasks API, modalità VIDEO, 478 landmark + iride + blendshapes + posa)
         └─► Feature per frame (EAR, MAR, yaw/pitch/roll, iride, blendshapes, face_present)
-              ├─► Segnali temporali (PERCLOS 60 s, ammiccamenti/min, sbadigli 2 min, % fuori schermo 10 s, calo testa)
+              ├─► Segnali temporali (PERCLOS 60 s, ammiccamenti/min, sbadigli 60 s, % fuori schermo 10 s, calo testa)
               │     └─► Baseline a soglie (rules.py) ──────────────┐
               └─► Finestre scorrevoli da 3 s (passo 0,5 s)         ├──► Isteresi 1,5 s ──► Stato live + avviso pausa
                     └─► 1D-CNN PyTorch (attento vs affaticato) ────┘
@@ -141,7 +141,7 @@ Opzioni utili per `src.live`:
 - **Sguardo fuori schermo senza calibrazione dedicata:** oltre ai 10 s automatici di baseline iniziale (EAR e posa neutra) non esiste una calibrazione multipunto dello sguardo. `offscreen_gaze_h` (0,18) è al limite (angoli dello schermo 0,17 vs occhi di lato 0,20), quindi lo sguardo laterale a testa ferma è poco affidabile.
 - **Transizione rapida verso il telefono:** quando si abbassa lo sguardo verso il tavolo, l'EAR scende ~0,6–0,8 s prima che la testa si inclini, potendo attivare temporaneamente `long_closure_s` (0,5 s) e un falso `affaticato` (intervento pianificato in T36).
 - **Casi limite non ancora registrati (`s2` luce scarsa, `s3` occhiali):** non è stato possibile oscurare l'aula per `s2`, e `s3` non è stato ancora registrato (dichiarato in [`eval_set.md`](eval_set.md), previsto in T33). Luce scarsa, controluce e riflessi sulle lenti restano punti fragili di EAR e iride.
-- **Ritardo nel ritorno allo stato `attento` dopo fatica:** le regole usano finestre lunghe (PERCLOS su 60 s, sbadigli su 2 minuti). In uso reale, dopo episodi di fatica il sistema può rimanere su `affaticato` per 1–2 minuti anche quando l'utente torna vigile.
+- **Ritardo nel ritorno allo stato `attento` dopo fatica:** le regole usano finestre lunghe (PERCLOS su 60 s, sbadigli su 60 s, erano 2 minuti fino a T38). In uso reale, dopo episodi di fatica il sistema può rimanere su `affaticato` fino a circa un minuto anche quando l'utente torna vigile.
 - **Stabilità della camera del telefono:** lo streaming via rete richiede l'hotspot del telefono (il Wi-Fi scolastico isola i dispositivi); piano di ripiego verificato: webcam integrata del PC con `--source 0` (~30 fps).
 
 ### Limiti dei dati (addestramento ed eval set)

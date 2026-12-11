@@ -77,7 +77,7 @@ Nota: la prima prova di `p01` è stata fatta con `src/record.py` e i tasti premu
 
 Perché quest'ordine:
 - Nei due giri l'ordine delle classi è diverso (attento → distratto → affaticato e poi distratto → attento → affaticato), come chiede il protocollo.
-- Il blocco "affaticato" inizia sempre con gli sbadigli (C09) ed è sempre seguito da "distratto". Le regole contano gli sbadigli negli ultimi 2 minuti e il PERCLOS nell'ultimo minuto. Se dopo la fatica venisse subito "attento", l'eredità di questi segnali lo farebbe sembrare affaticato per un minuto o due. Dopo, invece, c'è "distratto", che nelle regole ha la precedenza, e quando arriva "attento" i segnali di fatica sono già usciti dalle finestre. Questo ritardo è un limite reale del sistema e va scritto nel README: l'eval set non lo misura.
+- Il blocco "affaticato" inizia sempre con gli sbadigli (C09) ed è sempre seguito da "distratto". Le regole contano gli sbadigli negli ultimi 2 minuti (60 s da T38) e il PERCLOS nell'ultimo minuto. Se dopo la fatica venisse subito "attento", l'eredità di questi segnali lo farebbe sembrare affaticato per un minuto o due. Dopo, invece, c'è "distratto", che nelle regole ha la precedenza, e quando arriva "attento" i segnali di fatica sono già usciti dalle finestre. Questo ritardo è un limite reale del sistema e va scritto nel README: l'eval set non lo misura.
 
 ### Sessione `s2`, luce scarsa (circa 1,5 minuti)
 
@@ -141,5 +141,5 @@ I risultati per finestra dell'eval set li abbiamo già visti al checkpoint 3: ta
 - La fatica è **recitata**: diversa da quella reale di RLDD.
 - Solo **4 volti**, tutti del gruppo e registrati nella stessa stanza.
 - Le stesse persone hanno anche tarato le soglie dal vivo (non sui file dell'eval set): i numeri possono essere ottimisti rispetto a un estraneo.
-- L'ordine dei casi evita di proposito il ritardo dei segnali di fatica (sbadigli 2 min, PERCLOS 60 s) quando si torna attenti: in uso reale quel ritardo c'è.
+- L'ordine dei casi evita di proposito il ritardo dei segnali di fatica (sbadigli 2 min, 60 s da T38; PERCLOS 60 s) quando si torna attenti: in uso reale quel ritardo c'è.
 - Lavorare guardando la tastiera e coprirsi la bocca con la mano mentre si sbadiglia non sono tra i casi.

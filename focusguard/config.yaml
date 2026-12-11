@@ -46,7 +46,7 @@ temporal:
   offscreen_window_s: 10
   yawn_mar: 0.6          # MAR above this...
   yawn_min_s: 1.5        # ...for at least this long = one yawn
-  yawn_window_s: 120
+  yawn_window_s: 60     # T38: was 120 (fatigued for 2 min after two yawns, even with eyes on the screen); dev F1 unchanged at 45-120 s
   yawn_grace_s: 15      # T37: while the mouth is wide open and this long after a counted yawn, only a turned head is off-screen and low EAR is closed eyes (C09)
   head_drop_deg: 15      # pitch this many degrees below the calibrated pitch = head dropping
   head_drop_window_s: 5
@@ -65,7 +65,7 @@ rules:
   distracted_offscreen_pct: 0.5   # % off-screen frames in the last 10 s
   distracted_face_absent_s: 1.5   # T06: was 3; longest face dropout while attentive was 0.2 s
   fatigued_perclos: 0.15          # PERCLOS over 60 s (attentive max measured: 0.10)
-  fatigued_yawns: 2               # yawns in the last 2 minutes
+  fatigued_yawns: 2               # yawns in the last temporal.yawn_window_s (60 s)
   hysteresis_s: 1.5               # a new state must persist this long before it is shown (T06: was 2, no flicker at 1.5)
 
 live:
