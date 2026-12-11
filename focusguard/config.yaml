@@ -59,10 +59,10 @@ temporal:
 
 rules:
   distracted_offscreen_pct: 0.5   # % off-screen frames in the last 10 s
-  distracted_face_absent_s: 3
-  fatigued_perclos: 0.15          # PERCLOS over 60 s
+  distracted_face_absent_s: 1.5   # T06: was 3; longest face dropout while attentive was 0.2 s
+  fatigued_perclos: 0.15          # PERCLOS over 60 s (attentive max measured: 0.10)
   fatigued_yawns: 2               # yawns in the last 2 minutes
-  hysteresis_s: 2                 # a new state must persist this long before it is shown
+  hysteresis_s: 1.5               # a new state must persist this long before it is shown (T06: was 2, no flicker at 1.5)
 
 live:
   mirror: true
