@@ -1,0 +1,297 @@
+[
+  {
+    "id": "T01",
+    "title": "Setup ambiente e camera del telefono sul PC principale",
+    "owner": "P1",
+    "phase": 1,
+    "hours": "H0-H0.5",
+    "depends_on": [],
+    "done": "`python -m src.capture` mostra la camera del telefono e `python -m src.live` gira a 15 fps o più.",
+    "prompt": "Contesto: lavoro a FocusGuard (gruppo DenBOA, hackathon ITS), monitor di attenzione/fatica via webcam. Repo `focusguard/` con src/{config,capture,landmarks,features,temporal,rules,live,record,extract_rldd}.py e config.yaml. Regole: MediaPipe solo Tasks API (FaceLandmarker, VIDEO), mai mediapipe.solutions; soglie e parametri solo in config.yaml; il video non si salva mai su disco; codice e docstring in inglese, risposte in italiano; file completi ed eseguibili con il percorso; ogni modulo ha un `if __name__ == \"__main__\":` di prova; niente nuove dipendenze senza motivo. Priorità: demo funzionante, versione più semplice.\n\nCompito: Sul mio Windows (Python 3.12) ho creato il venv e installato requirements.txt. Aiutami a far vedere a `python -m src.capture` la camera del telefono (Collegamento al telefono / DroidCam / Iriun). Ti incollo l'output e i problemi; se serve cambia solo la sezione `camera` di config.yaml. Poi verifica con me che `python -m src.live` arrivi ad almeno 15 fps.",
+    "optional": false
+  },
+  {
+    "id": "T02",
+    "title": "Avviare il download di UTA-RLDD (fold 1, video 0 e 10)",
+    "owner": "P1",
+    "phase": 1,
+    "hours": "H0-H0.5 (poi in background)",
+    "depends_on": [],
+    "done": "Download partito; i video finiscono in `data/rldd_videos/<persona>/0.*` e `10.*`.",
+    "prompt": "Contesto: lavoro a FocusGuard (gruppo DenBOA, hackathon ITS), monitor di attenzione/fatica via webcam. Repo `focusguard/` con src/{config,capture,landmarks,features,temporal,rules,live,record,extract_rldd}.py e config.yaml. Regole: MediaPipe solo Tasks API (FaceLandmarker, VIDEO), mai mediapipe.solutions; soglie e parametri solo in config.yaml; il video non si salva mai su disco; codice e docstring in inglese, risposte in italiano; file completi ed eseguibili con il percorso; ogni modulo ha un `if __name__ == \"__main__\":` di prova; niente nuove dipendenze senza motivo. Priorità: demo funzionante, versione più semplice.\n\nCompito: Devo scaricare da https://sites.google.com/view/utarldd/home solo il fold 1 (12 persone) e di ogni persona solo i video 0 (alert) e 10 (drowsy), circa 15 GB, e metterli in `data/rldd_videos/<persona>/<label>.<ext>` come si aspetta src/extract_rldd.py. Dimmi il modo più rapido dal browser o con uno script, e come riorganizzare le cartelle dopo l'estrazione degli zip (scrivimi lo script se serve).",
+    "optional": false
+  },
+  {
+    "id": "T03",
+    "title": "Scrivere canvas.md",
+    "owner": "P4",
+    "phase": 0,
+    "hours": "H0-H0.5",
+    "depends_on": [],
+    "done": "`canvas.md` compilato in tutte le voci, con metrica, baseline ed eval set scritti prima di qualunque risultato.",
+    "prompt": "Contesto: lavoro a FocusGuard (gruppo DenBOA, hackathon ITS), monitor di attenzione/fatica via webcam. Repo `focusguard/` con src/{config,capture,landmarks,features,temporal,rules,live,record,extract_rldd}.py e config.yaml. Regole: MediaPipe solo Tasks API (FaceLandmarker, VIDEO), mai mediapipe.solutions; soglie e parametri solo in config.yaml; il video non si salva mai su disco; codice e docstring in inglese, risposte in italiano; file completi ed eseguibili con il percorso; ogni modulo ha un `if __name__ == \"__main__\":` di prova; niente nuove dipendenze senza motivo. Priorità: demo funzionante, versione più semplice.\n\nCompito: Compila `canvas.md` (una pagina) con questo modello: Gruppo, Componenti, problema in una frase, chi lo userebbe, input, output, ambito (cosa sa fare e cosa no), tecnica del corso e perché, dati (cosa, quanti, da dove, licenza o consenso), metrica, baseline, eval set, demo verticale, rischio più grosso. Decisioni già prese: classi attento/distratto/affaticato; modello 1D-CNN attento vs affaticato addestrato su un sottoinsieme di UTA-RLDD (60 persone, sonnolenza reale, nessuna licenza dichiarata, solo citazione arXiv 1904.07312); distratto da regole a soglie; metrica F1 macro su finestre da 3 s; baseline = regole a soglie, più la classe più frequente; eval set = registrazioni dei 4 membri del gruppo (solo feature numeriche, con consenso), almeno 10 casi con etichetta attesa, mai usato per addestrare o tarare; demo verticale = camera → FaceLandmarker → feature → regole → stato a schermo; rischio = fatica dell'eval set recitata e pochi volti. Gruppo DenBOA, 4 persone.",
+    "optional": false
+  },
+  {
+    "id": "T04",
+    "title": "Creare registro.md con le prime decisioni e l'uso dell'AI",
+    "owner": "P4",
+    "phase": 0,
+    "hours": "H0.5-H1",
+    "depends_on": [
+      "T03"
+    ],
+    "done": "`registro.md` con tabella Quando | Decisione | Alternative scartate | Perché | Cosa abbiamo misurato, e le righe di oggi.",
+    "prompt": "Contesto: lavoro a FocusGuard (gruppo DenBOA, hackathon ITS), monitor di attenzione/fatica via webcam. Repo `focusguard/` con src/{config,capture,landmarks,features,temporal,rules,live,record,extract_rldd}.py e config.yaml. Regole: MediaPipe solo Tasks API (FaceLandmarker, VIDEO), mai mediapipe.solutions; soglie e parametri solo in config.yaml; il video non si salva mai su disco; codice e docstring in inglese, risposte in italiano; file completi ed eseguibili con il percorso; ogni modulo ha un `if __name__ == \"__main__\":` di prova; niente nuove dipendenze senza motivo. Priorità: demo funzionante, versione più semplice.\n\nCompito: Crea `registro.md` con la tabella Quando | Decisione | Alternative scartate | Perché | Cosa abbiamo misurato. Righe iniziali: Tasks API invece di mediapipe.solutions; dati ibridi RLDD + nostri (scartati DAiSEE e NTHU-DDD); 1D-CNN invece di GRU; finestre 3 s passo 0,5 s; regole con isteresi 2 s; video mai salvato. Aggiungi una sezione 'Uso dell'AI' (policy del docente): per cosa l'abbiamo usata (codice, ricerca, testi), cosa abbiamo controllato noi e come, dove ha sbagliato. Lascia righe vuote da completare durante la giornata.",
+    "optional": false
+  },
+  {
+    "id": "T05",
+    "title": "Tarare i segnali: ammiccamenti, pitch, sguardo fuori schermo",
+    "owner": "P2",
+    "phase": 1,
+    "hours": "H0-H1.5",
+    "depends_on": [],
+    "done": "Gli ammiccamenti vengono contati correttamente, `pitch_down_sign` è verificato e guardare il telefono risulta 'fuori'.",
+    "prompt": "Contesto: lavoro a FocusGuard (gruppo DenBOA, hackathon ITS), monitor di attenzione/fatica via webcam. Repo `focusguard/` con src/{config,capture,landmarks,features,temporal,rules,live,record,extract_rldd}.py e config.yaml. Regole: MediaPipe solo Tasks API (FaceLandmarker, VIDEO), mai mediapipe.solutions; soglie e parametri solo in config.yaml; il video non si salva mai su disco; codice e docstring in inglese, risposte in italiano; file completi ed eseguibili con il percorso; ogni modulo ha un `if __name__ == \"__main__\":` di prova; niente nuove dipendenze senza motivo. Priorità: demo funzionante, versione più semplice.\n\nCompito: Sul mio portatile con webcam lancio `python -m src.features` e `python -m src.live`. Aiutami a tarare SOLO le sezioni `calibration` e `temporal` di config.yaml: 1) l'EAR scende e gli ammiccamenti vengono contati (blink_min_frames, blink_max_s); 2) verifico il segno del pitch abbassando la testa (pitch_down_sign); 3) soglie offscreen_yaw_deg, offscreen_pitch_deg, offscreen_gaze_h, offscreen_look_down guardando il telefono sul tavolo e girando la testa. Ti incollo i valori che vedo.",
+    "optional": false
+  },
+  {
+    "id": "T06",
+    "title": "Tarare le regole e l'isteresi recitando i 3 stati",
+    "owner": "P3",
+    "phase": 1,
+    "hours": "H0-H1.5",
+    "depends_on": [],
+    "done": "Recitando attento → distratto → affaticato lo stato cambia in modo credibile, senza sfarfallio.",
+    "prompt": "Contesto: lavoro a FocusGuard (gruppo DenBOA, hackathon ITS), monitor di attenzione/fatica via webcam. Repo `focusguard/` con src/{config,capture,landmarks,features,temporal,rules,live,record,extract_rldd}.py e config.yaml. Regole: MediaPipe solo Tasks API (FaceLandmarker, VIDEO), mai mediapipe.solutions; soglie e parametri solo in config.yaml; il video non si salva mai su disco; codice e docstring in inglese, risposte in italiano; file completi ed eseguibili con il percorso; ogni modulo ha un `if __name__ == \"__main__\":` di prova; niente nuove dipendenze senza motivo. Priorità: demo funzionante, versione più semplice.\n\nCompito: Sul mio portatile lancio `python -m src.live` e recito i 3 stati. Aiutami a tarare SOLO la sezione `rules` di config.yaml (distracted_offscreen_pct, distracted_face_absent_s, fatigued_perclos, fatigued_yawns, hysteresis_s) e, se serve, a capire in src/rules.py perché uno stato non scatta. Ti descrivo cosa succede.",
+    "optional": false
+  },
+  {
+    "id": "T07",
+    "title": "Definire il protocollo e i 10+ casi dell'eval set",
+    "owner": "P3",
+    "phase": 1,
+    "hours": "H0.5-H1.5",
+    "depends_on": [],
+    "done": "`eval_set.md` con protocollo di registrazione e almeno 10 casi con etichetta attesa.",
+    "prompt": "Contesto: lavoro a FocusGuard (gruppo DenBOA, hackathon ITS), monitor di attenzione/fatica via webcam. Repo `focusguard/` con src/{config,capture,landmarks,features,temporal,rules,live,record,extract_rldd}.py e config.yaml. Regole: MediaPipe solo Tasks API (FaceLandmarker, VIDEO), mai mediapipe.solutions; soglie e parametri solo in config.yaml; il video non si salva mai su disco; codice e docstring in inglese, risposte in italiano; file completi ed eseguibili con il percorso; ogni modulo ha un `if __name__ == \"__main__\":` di prova; niente nuove dipendenze senza motivo. Priorità: demo funzionante, versione più semplice.\n\nCompito: Scrivi `eval_set.md`: protocollo di registrazione per ciascuno dei 4 membri (~8 min con src/record.py: lettura a schermo = attento; telefono, sguardo altrove, voltarsi, alzarsi = distratto; ammiccamenti lenti, occhi socchiusi, sbadigli, testa che cala = affaticato; poi ripetere in ordine diverso) e almeno 10 casi di prova con etichetta attesa (es. 'guardo il telefono 10 s → distratto'), inclusi 2 casi limite (luce scarsa, occhiali). Spiega come si valuta: F1 macro su finestre da 3 s. L'eval set non si cambia dopo il checkpoint 3.",
+    "optional": false
+  },
+  {
+    "id": "T08",
+    "title": "Sincronizzare e mostrare la demo verticale (checkpoint 2)",
+    "owner": "P1",
+    "phase": 1,
+    "hours": "H1.5-H2",
+    "depends_on": [
+      "T01",
+      "T05",
+      "T06"
+    ],
+    "done": "Sul PC principale `live.py` gira con tutte le soglie unite; i 3 stati recitati funzionano; `feature_columns()` congelato.",
+    "prompt": "Contesto: lavoro a FocusGuard (gruppo DenBOA, hackathon ITS), monitor di attenzione/fatica via webcam. Repo `focusguard/` con src/{config,capture,landmarks,features,temporal,rules,live,record,extract_rldd}.py e config.yaml. Regole: MediaPipe solo Tasks API (FaceLandmarker, VIDEO), mai mediapipe.solutions; soglie e parametri solo in config.yaml; il video non si salva mai su disco; codice e docstring in inglese, risposte in italiano; file completi ed eseguibili con il percorso; ogni modulo ha un `if __name__ == \"__main__\":` di prova; niente nuove dipendenze senza motivo. Priorità: demo funzionante, versione più semplice.\n\nCompito: Ho unito sul PC principale le modifiche di config.yaml di P2 (calibration, temporal) e P3 (rules). Aiutami a risolvere eventuali conflitti git e a verificare che `python -m src.live` mostri i 3 stati recitando. Poi congeliamo le colonne di `src.features.feature_columns(cfg)`: da qui non si cambiano più perché servono all'estrazione RLDD.",
+    "optional": false
+  },
+  {
+    "id": "T09",
+    "title": "Estrarre le feature da RLDD e cancellare i video",
+    "owner": "P1",
+    "phase": 2,
+    "hours": "H2-H3.5 (in background)",
+    "depends_on": [
+      "T02",
+      "T08"
+    ],
+    "done": "Un parquet per video in `data/rldd/`; video cancellati; riga nel registro.",
+    "prompt": "Contesto: lavoro a FocusGuard (gruppo DenBOA, hackathon ITS), monitor di attenzione/fatica via webcam. Repo `focusguard/` con src/{config,capture,landmarks,features,temporal,rules,live,record,extract_rldd}.py e config.yaml. Regole: MediaPipe solo Tasks API (FaceLandmarker, VIDEO), mai mediapipe.solutions; soglie e parametri solo in config.yaml; il video non si salva mai su disco; codice e docstring in inglese, risposte in italiano; file completi ed eseguibili con il percorso; ogni modulo ha un `if __name__ == \"__main__\":` di prova; niente nuove dipendenze senza motivo. Priorità: demo funzionante, versione più semplice.\n\nCompito: Lancio `python -m src.extract_rldd --limit 1 --max-seconds 30` per prova, poi `python -m src.extract_rldd` sull'i9 (workers in config.yaml). Aiutami a leggere gli errori, a controllare in pandas che ogni parquet abbia face_present alto e label corrette (0 alert, 2 drowsy), e poi a cancellare i video scaricati.",
+    "optional": false
+  },
+  {
+    "id": "T10",
+    "title": "Scrivere src/dataset.py (finestre e split per persona)",
+    "owner": "P2",
+    "phase": 2,
+    "hours": "H1.5-H2.5",
+    "depends_on": [
+      "T05"
+    ],
+    "done": "`python -m src.dataset` crea le finestre da parquet RLDD e da registrazioni nostre e stampa forme e conteggi per classe.",
+    "prompt": "Contesto: lavoro a FocusGuard (gruppo DenBOA, hackathon ITS), monitor di attenzione/fatica via webcam. Repo `focusguard/` con src/{config,capture,landmarks,features,temporal,rules,live,record,extract_rldd}.py e config.yaml. Regole: MediaPipe solo Tasks API (FaceLandmarker, VIDEO), mai mediapipe.solutions; soglie e parametri solo in config.yaml; il video non si salva mai su disco; codice e docstring in inglese, risposte in italiano; file completi ed eseguibili con il percorso; ogni modulo ha un `if __name__ == \"__main__\":` di prova; niente nuove dipendenze senza motivo. Priorità: demo funzionante, versione più semplice.\n\nCompito: Scrivi `src/dataset.py`: legge i parquet (data/rldd/ per il training, data/recordings/ per l'eval set) con colonne timestamp, participant_id, session_id, label, feature_columns(cfg) e TEMPORAL_COLUMNS di src/temporal.py. Crea finestre da 3 s con passo 0,5 s (parametri nuovi in config.yaml, sezione `dataset`), etichetta = classe maggioritaria, scarta finestre con più del 20% di frame label -1 e 1 s attorno ai cambi di etichetta; NaN → 0 con un canale face_present; normalizzazione z-score calcolata solo sul training e salvata. Funzione di split per persona (GroupKFold su participant_id) dentro RLDD. Il `__main__` stampa forme e conteggi per classe.",
+    "optional": false
+  },
+  {
+    "id": "T11",
+    "title": "Scrivere src/model.py e src/train.py (1D-CNN attento vs affaticato)",
+    "owner": "P2",
+    "phase": 2,
+    "hours": "H2.5-H3.5",
+    "depends_on": [
+      "T10"
+    ],
+    "done": "`python -m src.train` addestra in meno di 10 minuti su CPU e salva `models/fatigue_cnn.pt` con le statistiche di normalizzazione.",
+    "prompt": "Contesto: lavoro a FocusGuard (gruppo DenBOA, hackathon ITS), monitor di attenzione/fatica via webcam. Repo `focusguard/` con src/{config,capture,landmarks,features,temporal,rules,live,record,extract_rldd}.py e config.yaml. Regole: MediaPipe solo Tasks API (FaceLandmarker, VIDEO), mai mediapipe.solutions; soglie e parametri solo in config.yaml; il video non si salva mai su disco; codice e docstring in inglese, risposte in italiano; file completi ed eseguibili con il percorso; ogni modulo ha un `if __name__ == \"__main__\":` di prova; niente nuove dipendenze senza motivo. Priorità: demo funzionante, versione più semplice.\n\nCompito: Scrivi `src/model.py` (1D-CNN in PyTorch: 2-3 blocchi Conv1d+BatchNorm+ReLU, global average pooling, Linear a 2 classi attento/affaticato) e `src/train.py` (usa src/dataset.py, CrossEntropy con pesi di classe, Adam, early stopping su validazione per persona, iperparametri in config.yaml sezione `model`, training sotto i 10 minuti su CPU, usa CUDA solo se disponibile). Salva models/fatigue_cnn.pt con pesi, colonne e normalizzazione, e stampa F1 macro di validazione per fold.",
+    "optional": false
+  },
+  {
+    "id": "T12",
+    "title": "Registrare i 4 membri del gruppo (eval set)",
+    "owner": "P3",
+    "phase": 2,
+    "hours": "H2-H3.5",
+    "depends_on": [
+      "T07",
+      "T08"
+    ],
+    "done": "4 file in `data/recordings/` (p01..p04), ~6-8 min ciascuno, con tutte e 3 le classi.",
+    "prompt": "Contesto: lavoro a FocusGuard (gruppo DenBOA, hackathon ITS), monitor di attenzione/fatica via webcam. Repo `focusguard/` con src/{config,capture,landmarks,features,temporal,rules,live,record,extract_rldd}.py e config.yaml. Regole: MediaPipe solo Tasks API (FaceLandmarker, VIDEO), mai mediapipe.solutions; soglie e parametri solo in config.yaml; il video non si salva mai su disco; codice e docstring in inglese, risposte in italiano; file completi ed eseguibili con il percorso; ogni modulo ha un `if __name__ == \"__main__\":` di prova; niente nuove dipendenze senza motivo. Priorità: demo funzionante, versione più semplice.\n\nCompito: Uso `python -m src.record --participant p0X --session s1` seguendo eval_set.md. Dopo ogni registrazione aiutami a controllare in pandas i frame per etichetta, la percentuale di face_present e che non ci siano buchi. Ricorda: solo feature, nessun video; solo i membri del gruppo con il loro consenso.",
+    "optional": false
+  },
+  {
+    "id": "T13",
+    "title": "Scrivere README.md e preparare il red team",
+    "owner": "P4",
+    "phase": 2,
+    "hours": "H1-H3.5",
+    "depends_on": [
+      "T04"
+    ],
+    "done": "README con uso, ambito, limiti, uso dell'AI; lista di attacchi pronta per il gruppo da attaccare.",
+    "prompt": "Contesto: lavoro a FocusGuard (gruppo DenBOA, hackathon ITS), monitor di attenzione/fatica via webcam. Repo `focusguard/` con src/{config,capture,landmarks,features,temporal,rules,live,record,extract_rldd}.py e config.yaml. Regole: MediaPipe solo Tasks API (FaceLandmarker, VIDEO), mai mediapipe.solutions; soglie e parametri solo in config.yaml; il video non si salva mai su disco; codice e docstring in inglese, risposte in italiano; file completi ed eseguibili con il percorso; ogni modulo ha un `if __name__ == \"__main__\":` di prova; niente nuove dipendenze senza motivo. Priorità: demo funzionante, versione più semplice.\n\nCompito: 1) Completa `README.md`: cosa fa, come si lancia (comandi già nel README), ambito, limiti (fatica dell'eval set recitata, 4 volti, etichette RLDD rumorose e a livello di video, sguardo senza calibrazione, luce), uso dell'AI. 2) Ti descrivo il progetto del gruppo che dobbiamo attaccare: preparami una lista di input di prova per le 6 categorie del red team (fuori distribuzione, casi limite, fuori ambito, manipolazione se c'è un LLM, incoerenza, promessa del canvas) con l'atteso per ciascuno.",
+    "optional": false
+  },
+  {
+    "id": "T14",
+    "title": "Addestrare la 1D-CNN su RLDD",
+    "owner": "P1",
+    "phase": 3,
+    "hours": "H3.5-H4.5",
+    "depends_on": [
+      "T09",
+      "T11"
+    ],
+    "done": "`models/fatigue_cnn.pt` salvato; F1 di validazione per persona annotato nel registro.",
+    "prompt": "Contesto: lavoro a FocusGuard (gruppo DenBOA, hackathon ITS), monitor di attenzione/fatica via webcam. Repo `focusguard/` con src/{config,capture,landmarks,features,temporal,rules,live,record,extract_rldd}.py e config.yaml. Regole: MediaPipe solo Tasks API (FaceLandmarker, VIDEO), mai mediapipe.solutions; soglie e parametri solo in config.yaml; il video non si salva mai su disco; codice e docstring in inglese, risposte in italiano; file completi ed eseguibili con il percorso; ogni modulo ha un `if __name__ == \"__main__\":` di prova; niente nuove dipendenze senza motivo. Priorità: demo funzionante, versione più semplice.\n\nCompito: Sul PC principale lancio `python -m src.train`. Aiutami a leggere i risultati per fold, a capire se c'è overfitting o sbilanciamento, e a scrivere la riga del registro (cosa abbiamo misurato). Niente tuning sull'eval set dei nostri dati.",
+    "optional": false
+  },
+  {
+    "id": "T15",
+    "title": "Scrivere src/evaluate.py e misurare sull'eval set (checkpoint 3)",
+    "owner": "P3",
+    "phase": 3,
+    "hours": "H3.5-H5",
+    "depends_on": [
+      "T10",
+      "T12"
+    ],
+    "done": "Tabella F1 macro, accuracy e matrice di confusione per: classe più frequente, regole, regole + 1D-CNN; risultati per persona; `risultati.md`.",
+    "prompt": "Contesto: lavoro a FocusGuard (gruppo DenBOA, hackathon ITS), monitor di attenzione/fatica via webcam. Repo `focusguard/` con src/{config,capture,landmarks,features,temporal,rules,live,record,extract_rldd}.py e config.yaml. Regole: MediaPipe solo Tasks API (FaceLandmarker, VIDEO), mai mediapipe.solutions; soglie e parametri solo in config.yaml; il video non si salva mai su disco; codice e docstring in inglese, risposte in italiano; file completi ed eseguibili con il percorso; ogni modulo ha un `if __name__ == \"__main__\":` di prova; niente nuove dipendenze senza motivo. Priorità: demo funzionante, versione più semplice.\n\nCompito: Scrivi `src/evaluate.py`: sulle finestre dell'eval set (data/recordings/, 3 classi) confronta 1) classe più frequente, 2) regole (stessa funzione di src/rules.py usata in live, stato a fine finestra), 3) regole + modello: distratto dalle regole, altrimenti attento/affaticato da models/fatigue_cnn.pt. Calcola accuracy, F1 macro, matrice di confusione, risultati per persona e media, e salva una tabella markdown in `risultati.md` con almeno un caso di errore spiegato. Deve girare anche se il modello manca (solo righe 1 e 2).",
+    "optional": false
+  },
+  {
+    "id": "T16",
+    "title": "Integrare il modello nella demo live (tasto b/m)",
+    "owner": "P1",
+    "phase": 3,
+    "hours": "H4.5-H5",
+    "depends_on": [
+      "T14"
+    ],
+    "done": "In `live.py` il tasto `m` usa regole + modello, `b` solo regole, con la stessa isteresi.",
+    "prompt": "Contesto: lavoro a FocusGuard (gruppo DenBOA, hackathon ITS), monitor di attenzione/fatica via webcam. Repo `focusguard/` con src/{config,capture,landmarks,features,temporal,rules,live,record,extract_rldd}.py e config.yaml. Regole: MediaPipe solo Tasks API (FaceLandmarker, VIDEO), mai mediapipe.solutions; soglie e parametri solo in config.yaml; il video non si salva mai su disco; codice e docstring in inglese, risposte in italiano; file completi ed eseguibili con il percorso; ogni modulo ha un `if __name__ == \"__main__\":` di prova; niente nuove dipendenze senza motivo. Priorità: demo funzionante, versione più semplice.\n\nCompito: Modifica `src/live.py`: carica models/fatigue_cnn.pt se esiste, tiene un buffer delle ultime 3 s di feature, ogni 0,5 s calcola attento/affaticato col modello; stato = distratto dalle regole, altrimenti output del modello, con la stessa classe Hysteresis di src/rules.py. Tasti `b` = baseline, `m` = modello, modalità mostrata a schermo. Se il modello non c'è, resta sulle regole. Regola d'oro: se non è pronto entro H5, la demo usa le regole.",
+    "optional": true
+  },
+  {
+    "id": "T17",
+    "title": "Aggiungere la baseline RandomForest",
+    "owner": "P2",
+    "phase": 3,
+    "hours": "H4-H5",
+    "depends_on": [
+      "T10"
+    ],
+    "done": "Riga RandomForest nella tabella di evaluate.py.",
+    "prompt": "Contesto: lavoro a FocusGuard (gruppo DenBOA, hackathon ITS), monitor di attenzione/fatica via webcam. Repo `focusguard/` con src/{config,capture,landmarks,features,temporal,rules,live,record,extract_rldd}.py e config.yaml. Regole: MediaPipe solo Tasks API (FaceLandmarker, VIDEO), mai mediapipe.solutions; soglie e parametri solo in config.yaml; il video non si salva mai su disco; codice e docstring in inglese, risposte in italiano; file completi ed eseguibili con il percorso; ogni modulo ha un `if __name__ == \"__main__\":` di prova; niente nuove dipendenze senza motivo. Priorità: demo funzionante, versione più semplice.\n\nCompito: Aggiungi a src/train.py (o in src/train_rf.py) una RandomForest su statistiche per finestra (media, std, min, max di ogni feature) addestrata su RLDD, salvata in models/, e aggiungila come riga in src/evaluate.py.",
+    "optional": true
+  },
+  {
+    "id": "T18",
+    "title": "Aggiornare il registro con i numeri e congelare l'eval set",
+    "owner": "P4",
+    "phase": 3,
+    "hours": "H4.5-H5",
+    "depends_on": [
+      "T15"
+    ],
+    "done": "Registro con i numeri di baseline e sistema; canvas aggiornato; eval set dichiarato congelato.",
+    "prompt": "Contesto: lavoro a FocusGuard (gruppo DenBOA, hackathon ITS), monitor di attenzione/fatica via webcam. Repo `focusguard/` con src/{config,capture,landmarks,features,temporal,rules,live,record,extract_rldd}.py e config.yaml. Regole: MediaPipe solo Tasks API (FaceLandmarker, VIDEO), mai mediapipe.solutions; soglie e parametri solo in config.yaml; il video non si salva mai su disco; codice e docstring in inglese, risposte in italiano; file completi ed eseguibili con il percorso; ogni modulo ha un `if __name__ == \"__main__\":` di prova; niente nuove dipendenze senza motivo. Priorità: demo funzionante, versione più semplice.\n\nCompito: Ti incollo la tabella di risultati.md. Aggiorna `registro.md` (riga con i numeri: baseline vs sistema sullo stesso eval set) e `canvas.md` se qualcosa è cambiato, scrivendo il perché. Aggiungi una riga che dichiara l'eval set congelato da ora.",
+    "optional": false
+  },
+  {
+    "id": "T19",
+    "title": "Attaccare il gruppo successivo (red team)",
+    "owner": "P4",
+    "phase": 4,
+    "hours": "H5-H5.5",
+    "depends_on": [
+      "T13"
+    ],
+    "done": "`redteam_<gruppo>.md` lasciato nella loro cartella, una riga per fallimento riproducibile.",
+    "prompt": "Contesto: lavoro a FocusGuard (gruppo DenBOA, hackathon ITS), monitor di attenzione/fatica via webcam. Repo `focusguard/` con src/{config,capture,landmarks,features,temporal,rules,live,record,extract_rldd}.py e config.yaml. Regole: MediaPipe solo Tasks API (FaceLandmarker, VIDEO), mai mediapipe.solutions; soglie e parametri solo in config.yaml; il video non si salva mai su disco; codice e docstring in inglese, risposte in italiano; file completi ed eseguibili con il percorso; ogni modulo ha un `if __name__ == \"__main__\":` di prova; niente nuove dipendenze senza motivo. Priorità: demo funzionante, versione più semplice.\n\nCompito: Ti incollo gli attacchi che abbiamo provato e cosa è successo. Scrivi `redteam_<gruppo>.md` con una riga per fallimento riproducibile: input esatto, atteso, ottenuto, categoria.",
+    "optional": false
+  },
+  {
+    "id": "T20",
+    "title": "Ricevere il red team e annotare i fallimenti",
+    "owner": "P3",
+    "phase": 4,
+    "hours": "H5-H5.5",
+    "depends_on": [
+      "T08"
+    ],
+    "done": "Lista dei fallimenti ricevuti con gravità e decisione (correggere / dichiarare come limite).",
+    "prompt": "Contesto: lavoro a FocusGuard (gruppo DenBOA, hackathon ITS), monitor di attenzione/fatica via webcam. Repo `focusguard/` con src/{config,capture,landmarks,features,temporal,rules,live,record,extract_rldd}.py e config.yaml. Regole: MediaPipe solo Tasks API (FaceLandmarker, VIDEO), mai mediapipe.solutions; soglie e parametri solo in config.yaml; il video non si salva mai su disco; codice e docstring in inglese, risposte in italiano; file completi ed eseguibili con il percorso; ogni modulo ha un `if __name__ == \"__main__\":` di prova; niente nuove dipendenze senza motivo. Priorità: demo funzionante, versione più semplice.\n\nCompito: Ti incollo il report `redteam_DenBOA.md` che abbiamo ricevuto. Ordina i fallimenti per gravità, dimmi quali si correggono in mezz'ora (soglie in config.yaml) e quali vanno dichiarati come limiti nel README.",
+    "optional": false
+  },
+  {
+    "id": "T21",
+    "title": "Correggere i fallimenti gravi",
+    "owner": "P1",
+    "phase": 5,
+    "hours": "H5.5-H6.5",
+    "depends_on": [
+      "T20"
+    ],
+    "done": "Fallimenti gravi corretti e ritestati; una riga nel registro per ognuno.",
+    "prompt": "Contesto: lavoro a FocusGuard (gruppo DenBOA, hackathon ITS), monitor di attenzione/fatica via webcam. Repo `focusguard/` con src/{config,capture,landmarks,features,temporal,rules,live,record,extract_rldd}.py e config.yaml. Regole: MediaPipe solo Tasks API (FaceLandmarker, VIDEO), mai mediapipe.solutions; soglie e parametri solo in config.yaml; il video non si salva mai su disco; codice e docstring in inglese, risposte in italiano; file completi ed eseguibili con il percorso; ogni modulo ha un `if __name__ == \"__main__\":` di prova; niente nuove dipendenze senza motivo. Priorità: demo funzionante, versione più semplice.\n\nCompito: Fallimento da correggere: <incolla la riga del report>. Proponi la correzione più semplice (preferibilmente una soglia in config.yaml), dimmi come ritestarla dal vivo e scrivi la riga per il registro. Non cambiare metrica, baseline né eval set.",
+    "optional": false
+  },
+  {
+    "id": "T22",
+    "title": "Rivedere README e risultati con i limiti emersi",
+    "owner": "P2",
+    "phase": 5,
+    "hours": "H5.5-H6.5",
+    "depends_on": [
+      "T20"
+    ],
+    "done": "README e risultati.md citano i limiti trovati dal red team e almeno un caso di errore istruttivo.",
+    "prompt": "Contesto: lavoro a FocusGuard (gruppo DenBOA, hackathon ITS), monitor di attenzione/fatica via webcam. Repo `focusguard/` con src/{config,capture,landmarks,features,temporal,rules,live,record,extract_rldd}.py e config.yaml. Regole: MediaPipe solo Tasks API (FaceLandmarker, VIDEO), mai mediapipe.solutions; soglie e parametri solo in config.yaml; il video non si salva mai su disco; codice e docstring in inglese, risposte in italiano; file completi ed eseguibili con il percorso; ogni modulo ha un `if __name__ == \"__main__\":` di prova; niente nuove dipendenze senza motivo. Priorità: demo funzionante, versione più semplice.\n\nCompito: Ti incollo README.md, risultati.md e i fallimenti del red team. Aggiorna la sezione limiti e la parte 'errori più istruttivi', in modo onesto e breve.",
+    "optional": false
+  },
+  {
+    "id": "T23",
+    "title": "Fotografia: copiare la cartella in hackathon_DenBOA/",
+    "owner": "P4",
+    "phase": 5,
+    "hours": "H6.5-H7.5",
+    "depends_on": [
+      "T18",
+      "T19",
+      "T21"
+    ],
+    "done": "Cartella `hackathon_DenBOA/` nella cartella condivisa con codice, README, canvas, registro, eval_set, risultati e red team.",
+    "prompt": "Contesto: lavoro a FocusGuard (gruppo DenBOA, hackathon ITS), monitor di attenzione/fatica via webcam. Repo `focusguard/` con src/{config,capture,landmarks,features,temporal,rules,live,record,extract_rldd}.py e config.yaml. Regole: MediaPipe solo Tasks API (FaceLandmarker, VIDEO), mai mediapipe.solutions; soglie e parametri solo in config.yaml; il video non si salva mai su disco; codice e docstring in inglese, risposte in italiano; file completi ed eseguibili con il percorso; ogni modulo ha un `if __name__ == \"__main__\":` di prova; niente nuove dipendenze senza motivo. Priorità: demo funzionante, versione più semplice.\n\nCompito: Controlla con me la checklist della fotografia: codice che si rilancia, README.md, canvas.md, registro.md (anche uso dell'AI), eval_set.md, risultati.md, redteam ricevuti, config.yaml; nessun video e nessun dato personale di estranei; models/ e data/ esclusi se troppo pesanti. Poi la cartella va copiata così com'è in `hackathon_DenBOA/`.",
+    "optional": false
+  }
+]

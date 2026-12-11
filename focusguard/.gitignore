@@ -1,0 +1,9 @@
+# Model files and recorded features never go in git
+models/*
+!models/.gitkeep
+data/*
+!data/.gitkeep
+__pycache__/
+*.pyc
+.venv/
+venv/
