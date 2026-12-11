@@ -3,7 +3,7 @@
 Protocollo, metrica e baseline in `eval_set.md`. La parte tra i marcatori è generata da `python -m src.evaluate`; il resto si scrive a mano.
 
 <!-- evaluate.py:start -->
-Generato da `python -m src.evaluate` il 2026-12-11 17:29, commit `b1fa96c`, 5 file, 2873 finestre valutate, modelli: RF LOPO `fatigue_rf_without_{participant}.joblib`, 1D-CNN LOPO `fatigue_cnn_without_{participant}.pt`.
+Generato da `python -m src.evaluate` il 2026-12-11 17:34, commit `ee392ae`, 5 file, 2873 finestre valutate, modelli: RF LOPO `fatigue_rf_without_{participant}.joblib`, 1D-CNN LOPO `fatigue_cnn_without_{participant}.pt`.
 
 ## Numero principale (sessione `s1`, 2775 finestre, 4 persone)
 
@@ -130,6 +130,30 @@ Ogni modifica è stata scelta su dati di taratura o sul dev set (`aula_2`), poi 
 **Combinazione regole + modello (T32).** Fino a T31 il modello sostituiva le regole su attento/affaticato (`replace`). Sul dev set abbiamo provato 4 modi × soglie 0,5–0,95 (`and`, `or`, `confident`, `replace`): **nessuno batte le regole** (0,890); il meno dannoso è `and` con soglia 0,5 (affaticato solo se regole **e** modello sono d'accordo: il modello può solo togliere un affaticato delle regole), 1D-CNN 0,875 e RF 0,885. Rilancio sull'eval set con `and`: regole + RF 0,826 → **0,879** (differenza −0,001, in pratica il RF non contraddice mai le regole), regole + 1D-CNN 0,752 → **0,857** (differenza −0,022, IC −0,067 / +0,002: toglie un po' di fatica vera a p03, 0,932 → 0,846). Conclusione: con i dati che abbiamo il modello non aggiunge informazione alle regole; nella demo il tasto `m` ora usa la stessa combinazione `and`.
 
 Con T37 + T30 anche i sistemi con modello salgono (regole + RF 0,827, regole + 1D-CNN 0,775), perché distratto lo decidono le regole; la differenza rispetto alle regole resta la stessa (−0,052 e −0,104).
+
+## Numero finale (T34): checkpoint 3 → fine settimana
+
+Rilancio finale sul main `ee392ae` (stesso eval set congelato: 4 persone, `s1`, 2775 finestre): numeri identici a quelli dopo T29.
+
+| | Checkpoint 3 | Finale |
+| --- | --- | --- |
+| **Regole, F1 macro (media per persona)** | 0,824 (IC 0,725–0,904) | **0,901** (IC 0,833–0,960) |
+| Regole, accuracy | 0,818 | 0,899 |
+| p01 / p02 / p03 / p04 | 0,841 / 0,699 / 0,911 / 0,846 | 0,926 / **0,825** / 0,878 / 0,975 |
+| Persone con F1 ≥ 0,80 | 3 su 4 | **4 su 4** |
+| Regole + RandomForest | 0,773 (diff −0,051) | 0,901 (diff 0,000) |
+| Regole + 1D-CNN | 0,755 (diff −0,069) | 0,868 (diff −0,032, IC −0,069 / −0,002) |
+| Classe più frequente | 0,180 | 0,180 |
+| Latenza regole: attento / distratto / affaticato | 8,6 / 6,5 / 2,1 s | **7,4 / 4,1** / 4,6 s |
+
+Per caso, regole: C01 98% → 100%, C02 79% → 85%, C03 72% → 84%, C04 90% → 99,6%, C05 100%, **C06 45% → 79%**, C07 90% → 83%, C08 100%, **C09 61% → 84%**.
+
+Cosa diciamo:
+1. **Successo minimo raggiunto meglio di prima:** stato atteso nell'89,9% delle finestre e tutte e 4 le persone sopra 0,80 (al checkpoint 3 p02 era a 0,699).
+2. **Successo del modello non raggiunto:** nessun modello batte le regole. Con la combinazione `and` (T32) il RandomForest pareggia (differenza 0,000) perché in pratica non contraddice le regole; la 1D-CNN resta sotto (−0,032, intervallo tutto sotto lo 0). La demo usa le regole.
+3. **Da dove viene il guadagno:** tutto dalle regole, scelte sul dev set o dal vivo e misurate una volta per modifica: T37 sbadigli (+0,040), T30 distratto più rapido (+0,015), T28 calibrazione (+0,003), T29 occhi socchiusi verso il basso (+0,019). Vedi la tabella sopra.
+4. **Cosa abbiamo pagato:** la fatica recitata C07 scende da 90% a 83% e l'affaticato arriva in 4,6 s invece di 2,1 s (effetto di T29 sull'eval set, non visto sul dev set); p03 scende da 0,911 a 0,878.
+5. **Quanto fidarsi:** 4 persone del gruppo, fatica recitata, le stesse persone hanno tarato le regole (su dati diversi dall'eval set) e l'eval set è stato rilanciato più di dieci volte durante la settimana, una per modifica, senza mai tararci sopra. Il numero può essere ottimista per un estraneo.
 
 ## Caso di errore spiegato
 
