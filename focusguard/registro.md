@@ -50,7 +50,7 @@ Policy del docente: l'assistente è un copilota. Qui scriviamo per cosa l'abbiam
 | AndreaPighi | Claude Code | Bozza del protocollo e dei casi dell'eval set (T07), da rileggere e approvare nel gruppo | `eval_set.md` |
 | AndreaPighi | Claude Code | `src/dataset.py` e sezione `dataset` di config.yaml (T10); verificato con `python -m src.dataset --synthetic` e controlli su tratti, etichette e fps | `src/dataset.py`, `config.yaml` |
 | AndreaPighi | Claude Code | `src/model.py`, `src/train.py` e sezione `model` di config.yaml (T11); verificato con `--synthetic`, controllo con etichette casuali e misura dei tempi | `src/model.py`, `src/train.py`, `config.yaml` |
-| Pietro (P4) | Antigravity | Download selettivo via HTTP Range dei video `0.*` e `10.*` del Fold 1 UTA-RLDD (T02); completamento `README.md` (uso, ambito, limiti, uso dell'AI, T13) | `data/rldd_videos/` (gitignored), `README.md` |
+| Pietro (P4) | Antigravity | Download selettivo via HTTP Range dei video `0.*` e `10.*` del Fold 1 UTA-RLDD (T02); completamento `README.md` e checklist red team `planning/redteam_checklist.md` (T13) | `data/rldd_videos/` (gitignored), `README.md`, `planning/redteam_checklist.md` |
 |  |  |  |  |
 
 ### Cosa abbiamo controllato noi, e come

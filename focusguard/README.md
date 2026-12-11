@@ -48,7 +48,9 @@ focusguard/
     ├── live.py                # demo live OpenCV con overlay, grafico EAR e banner pausa
     ├── record.py              # registrazione eval set con etichettatura live da tastiera
     ├── extract_rldd.py        # estrazione feature dai video UTA-RLDD
-    └── dataset.py             # finestre da 3 s (passo 0,5 s), split per persona e normalizzazione z-score
+    ├── dataset.py             # finestre da 3 s (passo 0,5 s), split per persona e normalizzazione z-score
+    ├── model.py               # architettura 1D-CNN (attento vs affaticato) e predictor
+    └── train.py               # cross-validation per persona e addestramento 1D-CNN su RLDD
 ```
 
 ---
@@ -92,6 +94,8 @@ Eseguire i comandi dalla cartella `focusguard/`:
 | `python -m src.record --participant p01 --session s1` | registra l'eval set: `1` attento, `2` distratto, `3` affaticato, `0` scarta, `c` ricalibra, `q` salva |
 | `python -m src.extract_rldd` | estrae le feature dai video UTA-RLDD in `data/rldd_videos/<persona>/<0\|10>.*` (prova veloce: `--limit 1 --max-seconds 30`) |
 | `python -m src.dataset` | crea finestre da 3 s e split per persona dai parquet (`--synthetic` per test senza file) |
+| `python -m src.model` | verifica forme input/output e numero parametri della 1D-CNN |
+| `python -m src.train` | cross-validation per persona e training 1D-CNN su RLDD (`--synthetic` per test veloce) |
 
 Opzioni utili per `src.live`:
 - `python -m src.live --source 0` usa la webcam integrata del portatile (o `--source 1` per una seconda camera)
