@@ -1,9 +1,11 @@
 """Per-frame features from a LandmarkResult: EAR, MAR, head pose, iris gaze, blendshapes.
 
-FEATURE_COLUMNS is the contract shared by live.py, record.py and the RLDD extraction:
-change it only together with the dataset/model owners.
+feature_columns(cfg) is the contract shared by live.py, record.py and the RLDD extraction.
+FROZEN at T08: the RLDD features were extracted with exactly FROZEN_FEATURE_COLUMNS, so changing
+BASE_COLUMNS or features.blendshapes in config.yaml means re-extracting RLDD and retraining.
 
-Self-test:  python -m src.features   (prints the features live; look down to check the pitch sign)
+Self-test:  python -m src.features   (checks the frozen columns, then prints the features live;
+look down to check the pitch sign)
 """
 from __future__ import annotations
 
@@ -24,6 +26,30 @@ CORNERS_B = (362, 263)
 MOUTH_TOP, MOUTH_BOTTOM, MOUTH_LEFT, MOUTH_RIGHT = 13, 14, 78, 308
 
 BASE_COLUMNS = ["face_present", "ear", "ear_a", "ear_b", "mar", "yaw", "pitch", "roll", "gaze_h", "gaze_v"]
+# Columns of the RLDD extraction (T09, commit 0bf4ebd), frozen at T08. Not a parameter: a check.
+FROZEN_FEATURE_COLUMNS = [
+    "face_present",
+    "ear",
+    "ear_a",
+    "ear_b",
+    "mar",
+    "yaw",
+    "pitch",
+    "roll",
+    "gaze_h",
+    "gaze_v",
+    "bs_eyeBlinkLeft",
+    "bs_eyeBlinkRight",
+    "bs_jawOpen",
+    "bs_eyeLookDownLeft",
+    "bs_eyeLookDownRight",
+    "bs_eyeLookUpLeft",
+    "bs_eyeLookUpRight",
+    "bs_eyeLookOutLeft",
+    "bs_eyeLookOutRight",
+    "bs_eyeLookInLeft",
+    "bs_eyeLookInRight",
+]
 
 
 def feature_columns(cfg: dict[str, Any]) -> list[str]:
@@ -116,6 +142,9 @@ if __name__ == "__main__":
     from src.landmarks import FaceLandmarks
 
     config = load_config()
+    if feature_columns(config) != FROZEN_FEATURE_COLUMNS:
+        raise SystemExit(f"feature_columns changed after the T08 freeze: {feature_columns(config)}")
+    print(f"[features] {len(FROZEN_FEATURE_COLUMNS)} frozen columns OK")
     cam = Camera(config)
     lm = FaceLandmarks(config)
     n = 0

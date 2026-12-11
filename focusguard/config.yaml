@@ -17,7 +17,7 @@ landmarker:
   min_tracking_confidence: 0.5
 
 features:
-  blendshapes:           # blendshapes copied into the per-frame features
+  blendshapes:           # blendshapes copied into the per-frame features. FROZEN at T08: RLDD was extracted with this list (src/features.py)
     - eyeBlinkLeft
     - eyeBlinkRight
     - jawOpen
