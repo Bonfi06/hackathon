@@ -1,6 +1,7 @@
 """Live demo: camera -> FaceLandmarker -> features -> temporal -> rules -> state on screen.
 
 Keys:  c = recalibrate EAR/pose   s = next video source   q = quit (saves per-frame features, never video)
+       b = rules only (baseline)   m = rules + 1D-CNN (if models/fatigue_cnn.pt exists, see src/live_model.py)
 Run:   python -m src.live            (optional: --source 1  or  --source http://IP:4747/video)
 """
 from __future__ import annotations
@@ -18,6 +19,7 @@ from src.capture import Camera, resize_for_processing
 from src.config import load_config, resolve_path
 from src.features import compute_features
 from src.landmarks import FaceLandmarks, draw_landmarks
+from src.live_model import LiveFatigueModel
 from src.rules import FATIGUED, RuleClassifier
 from src.temporal import TemporalState
 
@@ -83,6 +85,17 @@ def draw_hud(frame: np.ndarray, feats: dict[str, float], sig: dict[str, float], 
         put(frame, "FAI UNA PAUSA", (w // 2 - 150, h // 2 + 14), 1.4, (255, 255, 255), 3)
 
 
+def draw_mode(frame: np.ndarray, use_model: bool, model: LiveFatigueModel) -> None:
+    """Current mode (b/m) under the state banner, with P(affaticato) in model mode."""
+    if use_model:
+        p = model.p_fatigue
+        text = "MODALITA': regole + 1D-CNN [m]" + ("  (attendo 3 s)" if np.isnan(p) else f"  P(affaticato) {p:.2f}")
+        put(frame, text, (12, 214), 0.55, (255, 220, 120), 1)
+    else:
+        text = "MODALITA': solo regole [b]" + ("" if model.available else "   (modello non disponibile)")
+        put(frame, text, (12, 214), 0.55, (220, 220, 220), 1)
+
+
 def save_session(rows: list[dict[str, float]]) -> None:
     """Save per-frame features (never images) to data/session_<timestamp>.parquet."""
     if not rows:
@@ -100,6 +113,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="FocusGuard live demo")
     parser.add_argument("--source", help="camera index or stream URL (overrides config.yaml)")
     parser.add_argument("--no-save", action="store_true", help="do not save features on exit (e.g. guest volunteers)")
+    parser.add_argument("--model", help="1D-CNN checkpoint (default: model.checkpoint in config.yaml)")
     args = parser.parse_args()
 
     cfg = load_config()
@@ -109,6 +123,8 @@ def main() -> None:
     lm = FaceLandmarks(cfg)
     temporal = TemporalState(cfg)
     rules = RuleClassifier(cfg)
+    model = LiveFatigueModel(cfg, args.model)
+    use_model = model.available            # start in "m" if the model exists, else rules only
     ear_hist: deque[tuple[float, float]] = deque()
     rows: list[dict[str, float]] = []
     t_fps, n_fps, fps = time.monotonic(), 0, 0.0
@@ -131,13 +147,19 @@ def main() -> None:
         result = lm.detect(resize_for_processing(frame, cfg["camera"]["process_width"]), ts_ms)
         feats = compute_features(result, cfg)
         sig = temporal.update(t, feats)
-        raw, state = rules.update(sig, t)
+        raw, rule_state = rules.update(sig, t)
+        model_state = model.update(t, feats, sig, raw)   # always updated, so switching b/m is instant
+        if use_model:
+            state, state_since = model_state, model.hysteresis.since
+        else:
+            state, state_since = rule_state, rules.hysteresis.since
 
         ear_hist.append((t, feats["ear"]))
         while ear_hist and t - ear_hist[0][0] > cfg["live"]["ear_plot_s"]:
             ear_hist.popleft()
         if save:
-            rows.append({"timestamp": t, **feats, **sig, "rule_raw": raw, "rule_state": state})
+            rows.append({"timestamp": t, **feats, **sig, "rule_raw": raw, "rule_state": rule_state,
+                         "model_p": model.p_fatigue, "model_state": model_state, "mode_model": float(use_model)})
 
         n_fps += 1
         if time.monotonic() - t_fps >= 1.0:
@@ -146,9 +168,10 @@ def main() -> None:
         draw_landmarks(frame, result)
         if cfg["live"]["mirror"]:
             frame = cv2.flip(frame, 1)
-        draw_hud(frame, feats, sig, state, rules.hysteresis.since, t, cfg, fps,
+        draw_hud(frame, feats, sig, state, state_since, t, cfg, fps,
                  temporal.blink_total, temporal.calibration_progress(t))
         h = frame.shape[0]
+        draw_mode(frame, use_model, model)
         draw_ear_plot(frame, ear_hist, sig["ear_closed_thr"], (frame.shape[1] - 272, h - 92))
         cv2.imshow(cfg["live"]["window_name"], frame)
 
@@ -157,8 +180,13 @@ def main() -> None:
             break
         if key == ord("c"):
             temporal.reset_calibration()
+            model.reset()
         if key == ord("s"):
             cam.next_source()
+        if key == ord("b"):
+            use_model = False
+        if key == ord("m"):
+            use_model = model.available     # without a checkpoint "m" stays on the rules (shown on screen)
 
     if save:
         save_session(rows)
