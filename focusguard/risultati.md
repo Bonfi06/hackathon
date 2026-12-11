@@ -3,16 +3,16 @@
 Protocollo, metrica e baseline in `eval_set.md`. La parte tra i marcatori è generata da `python -m src.evaluate`; il resto si scrive a mano.
 
 <!-- evaluate.py:start -->
-Generato da `python -m src.evaluate` il 2026-12-11 16:41, commit `6106882`, 4 file, 2775 finestre valutate, modelli: RF `fatigue_rf.joblib`, 1D-CNN `fatigue_cnn.pt`.
+Generato da `python -m src.evaluate` il 2026-12-11 16:55, commit `7ee79ae`, 4 file, 2775 finestre valutate, modelli: RF `fatigue_rf.joblib`, 1D-CNN `fatigue_cnn.pt`.
 
 ## Numero principale (sessione `s1`, 2775 finestre, 4 persone)
 
 | Sistema | F1 macro (media per persona) | IC 95% (bootstrap) | min–max per persona | Accuracy | F1 macro (tutte le finestre) |
 | --- | --- | --- | --- | --- | --- |
 | classe più frequente (affaticato) | 0.180 | 0.172–0.187 | 0.179–0.181 | 0.369 | 0.180 |
-| rules | 0.824 | 0.725–0.904 | 0.699–0.911 | 0.818 | 0.825 |
-| rules + RandomForest | 0.774 | 0.650–0.882 | 0.652–0.904 | 0.773 | 0.778 |
-| rules + 1D-CNN | 0.721 | 0.524–0.863 | 0.437–0.883 | 0.733 | 0.733 |
+| rules | 0.879 | 0.810–0.939 | 0.797–0.932 | 0.877 | 0.879 |
+| rules + RandomForest | 0.827 | 0.711–0.919 | 0.745–0.925 | 0.833 | 0.831 |
+| rules + 1D-CNN | 0.775 | 0.604–0.897 | 0.527–0.914 | 0.795 | 0.788 |
 
 ## Differenza rispetto alle regole (bootstrap appaiato)
 
@@ -20,18 +20,18 @@ Generato da `python -m src.evaluate` il 2026-12-11 16:41, commit `6106882`, 4 fi
 
 | Sistema | Differenza F1 (sistema − regole) | IC 95% | Ricampionamenti in cui batte le regole |
 | --- | --- | --- | --- |
-| classe più frequente (affaticato) | -0.645 | -0.725 / -0.545 | 0% |
-| rules + RandomForest | -0.051 | -0.131 / -0.012 | 0% |
-| rules + 1D-CNN | -0.103 | -0.224 / +0.002 | 3% |
+| classe più frequente (affaticato) | -0.700 | -0.761 / -0.631 | 0% |
+| rules + RandomForest | -0.052 | -0.132 / -0.012 | 0% |
+| rules + 1D-CNN | -0.104 | -0.228 / +0.003 | 3% |
 
 ## F1 macro per persona
 
 | Persona | Finestre | classe più frequente (affaticato) | rules | rules + RandomForest | rules + 1D-CNN |
 | --- | --- | --- | --- | --- | --- |
-| p01 | 687 | 0.181 | 0.841 | 0.721 | 0.883 |
-| p02 | 696 | 0.179 | 0.699 | 0.652 | 0.437 |
-| p03 | 696 | 0.179 | 0.911 | 0.904 | 0.798 |
-| p04 | 696 | 0.179 | 0.846 | 0.817 | 0.767 |
+| p01 | 687 | 0.181 | 0.873 | 0.752 | 0.914 |
+| p02 | 696 | 0.179 | 0.797 | 0.745 | 0.527 |
+| p03 | 696 | 0.179 | 0.932 | 0.925 | 0.818 |
+| p04 | 696 | 0.179 | 0.916 | 0.887 | 0.841 |
 
 ## Matrici di confusione (righe = vero, colonne = predetto)
 
@@ -47,25 +47,25 @@ Generato da `python -m src.evaluate` il 2026-12-11 16:41, commit `6106882`, 4 fi
 
 | vero \ predetto | attento | distratto | affaticato |
 | --- | --- | --- | --- |
-| attento | 689 | 43 | 49 |
-| distratto | 46 | 746 | 178 |
-| affaticato | 0 | 190 | 834 |
+| attento | 689 | 45 | 47 |
+| distratto | 37 | 804 | 129 |
+| affaticato | 3 | 80 | 941 |
 
 **rules + RandomForest**
 
 | vero \ predetto | attento | distratto | affaticato |
 | --- | --- | --- | --- |
-| attento | 566 | 45 | 170 |
-| distratto | 49 | 746 | 175 |
-| affaticato | 0 | 190 | 834 |
+| attento | 566 | 47 | 168 |
+| distratto | 42 | 804 | 124 |
+| affaticato | 3 | 80 | 941 |
 
 **rules + 1D-CNN**
 
 | vero \ predetto | attento | distratto | affaticato |
 | --- | --- | --- | --- |
-| attento | 477 | 45 | 259 |
-| distratto | 41 | 746 | 183 |
-| affaticato | 22 | 190 | 812 |
+| attento | 477 | 47 | 257 |
+| distratto | 39 | 804 | 127 |
+| affaticato | 19 | 80 | 925 |
 
 ## Per caso (sessione `s1`, % di finestre corrette)
 
@@ -73,13 +73,13 @@ Generato da `python -m src.evaluate` il 2026-12-11 16:41, commit `6106882`, 4 fi
 | --- | --- | --- | --- | --- | --- | --- |
 | C01 | attento | 392 | 0.000 | 0.977 | 0.824 | 0.605 |
 | C02 | attento | 389 | 0.000 | 0.787 | 0.625 | 0.617 |
-| C03 | distratto | 248 | 0.000 | 0.722 | 0.722 | 0.722 |
-| C04 | distratto | 240 | 0.000 | 0.900 | 0.900 | 0.900 |
+| C03 | distratto | 248 | 0.000 | 0.815 | 0.815 | 0.815 |
+| C04 | distratto | 240 | 0.000 | 0.971 | 0.971 | 0.971 |
 | C05 | distratto | 244 | 0.000 | 1.000 | 1.000 | 1.000 |
-| C06 | distratto | 238 | 0.000 | 0.450 | 0.450 | 0.450 |
-| C07 | affaticato | 392 | 1.000 | 0.903 | 0.903 | 0.903 |
+| C06 | distratto | 238 | 0.000 | 0.525 | 0.525 | 0.525 |
+| C07 | affaticato | 392 | 1.000 | 0.878 | 0.878 | 0.878 |
 | C08 | affaticato | 240 | 1.000 | 1.000 | 1.000 | 1.000 |
-| C09 | affaticato | 392 | 1.000 | 0.612 | 0.612 | 0.556 |
+| C09 | affaticato | 392 | 1.000 | 0.911 | 0.911 | 0.870 |
 
 ## Latenza (T26): secondi dall'inizio del caso allo stato giusto
 
@@ -87,16 +87,16 @@ Mediana dei secondi tra il bip che apre il caso e il primo frame in cui lo stato
 
 | Sistema | attento | distratto | affaticato |
 | --- | --- | --- | --- |
-| rules | 8.6 s (4) | 6.5 s (8) | 2.1 s (8) |
-| rules + RandomForest | 11.4 s (4) | 6.5 s (8) | 2.0 s (8) |
-| rules + 1D-CNN | 13.0 s (mai 1/4) | 6.5 s (8) | 1.6 s (mai 1/8) |
+| rules | 8.6 s (4) | 5.6 s (8) | 2.1 s (8) |
+| rules + RandomForest | 11.4 s (4) | 5.6 s (8) | 2.0 s (8) |
+| rules + 1D-CNN | 13.0 s (mai 1/4) | 5.6 s (8) | 2.0 s (8) |
 
 | Caso | Atteso | rules | rules + RandomForest | rules + 1D-CNN |
 | --- | --- | --- | --- | --- |
 | C02 | attento | 8.6 s (4) | 11.4 s (4) | 13.0 s (mai 1/4) |
-| C03 | distratto | 8.3 s (4) | 8.3 s (4) | 8.3 s (4) |
-| C04 | distratto | 6.5 s (4) | 6.5 s (4) | 6.5 s (4) |
-| C09 | affaticato | 2.1 s (8) | 2.0 s (8) | 1.6 s (mai 1/8) |
+| C03 | distratto | 7.1 s (4) | 7.1 s (4) | 7.1 s (4) |
+| C04 | distratto | 3.6 s (4) | 3.6 s (4) | 3.6 s (4) |
+| C09 | affaticato | 2.1 s (8) | 2.0 s (8) | 2.0 s (8) |
 
 ## Casi limite (`s2` luce scarsa, `s3` occhiali): a parte, non entrano nel numero principale
 
@@ -104,9 +104,23 @@ Nessuna registrazione dei casi limite.
 
 ## Caso di errore da spiegare
 
-Sistema `rules`, caso peggiore **C06** (atteso distratto): 45% di finestre corrette, l'errore più frequente è `affaticato`. La spiegazione va scritta a mano sotto, fuori dai marcatori.
+Sistema `rules`, caso peggiore **C06** (atteso distratto): 53% di finestre corrette, l'errore più frequente è `affaticato`. La spiegazione va scritta a mano sotto, fuori dai marcatori.
 
 <!-- evaluate.py:end -->
+
+## Come è cambiato il numero (stesso eval set, regole)
+
+Ogni modifica è stata scelta su dati di taratura o sul dev set (`aula_2`), poi misurata **una volta** sull'eval set. Dettagli e alternative in `registro.md`.
+
+| Dopo | Dev set | Eval set | Cosa è cambiato sull'eval set |
+| --- | --- | --- | --- |
+| Checkpoint 3 | 0,807 | **0,824** | — |
+| T35 (testa caduta a occhi chiusi) | 0,807 | 0,824 | C09 invariato (61%) |
+| T37 (sbadiglio: conta fuori schermo solo la testa girata) | 0,871 | 0,864 | C09 61% → 93% |
+| T38 (memoria degli sbadigli da 120 a 60 s) | 0,871 | 0,864 | nessuno (cambia solo l'uso reale: il rosso dopo gli sbadigli dura al massimo 60 s) |
+| T30 (fuori schermo continuo > 2 s = distratto) | 0,890 | **0,879** | C03 72% → 81%, C04 90% → 97%, C06 45% → 53%; distratto in 5,6 s invece di 6,5 s; C09 93% → 91% |
+
+Con T37 + T30 anche i sistemi con modello salgono (regole + RF 0,827, regole + 1D-CNN 0,775), perché distratto lo decidono le regole; la differenza rispetto alle regole resta la stessa (−0,052 e −0,104).
 
 ## Caso di errore spiegato
 
@@ -147,15 +161,15 @@ Conseguenza per la demo: le **regole** restano il sistema principale (tasto `b`)
 
 ## Come leggere la latenza (T26)
 
-- **Distratto arriva dopo 6,5 s** (C04 girarsi 6,5 s, C03 telefono 8,3 s): è il ritardo della regola sul 50% di frame fuori schermo negli ultimi 10 s, più 1,5 s di isteresi. In un caso di 20 s quasi un terzo delle finestre è già perso: è il motivo di T30.
+- **Distratto arrivava dopo 6,5 s** (C04 girarsi 6,5 s, C03 telefono 8,3 s): era il ritardo della regola sul 50% di frame fuori schermo negli ultimi 10 s, più 1,5 s di isteresi. Con T30 (fuori schermo continuo per più di 2 s) scende a **5,6 s** (C04 3,6 s, C03 7,1 s); sul dev set da 6,5 a 3,5 s.
 - **Il ritorno ad attento è lento** (8,6 s con le regole, 11–13 s con i modelli): dopo una distrazione la finestra di 10 s deve svuotarsi, e i modelli aggiungono falsi allarmi di fatica.
-- **La latenza conta solo la prima volta** che lo stato è giusto: in C09 le regole arrivano ad affaticato dopo 2,1 s, ma poi lo perdono (61% di finestre corrette) perché vince distratto (vedi T35/T37 nel registro). Latenza e percentuale per caso vanno lette insieme.
+- **La latenza conta solo la prima volta** che lo stato è giusto: prima di T37, in C09 le regole arrivavano ad affaticato dopo 2,1 s ma poi lo perdevano (61% di finestre corrette) perché vinceva distratto; con T37 il 91–93% delle finestre è corretto. Latenza e percentuale per caso vanno lette insieme.
 
 ## Limiti emersi
 
-- **Telefono guardato solo con gli occhi (C06, 45% corretto):** a testa ferma l'abbassamento delle palpebre fa scendere l'EAR come negli occhi socchiusi per stanchezza (36% di frame "chiusi"), mentre `eyeLookDown` medio (0,58) supera di poco la soglia (0,55). È un limite del segnale EAR, non solo di taratura.
-- **Sbadigli e testa che cala (C09, 61,2% corretto):** durante lo sbadiglio la testa arretra fino a superare `offscreen_pitch_deg` (20°) e vince `distratto`. La correzione T35 copre l'addormentamento con testa chinata oltre 22° per ≥2 s a occhi chiusi (verificata su dati di taratura), ma non interviene sugli sbadigli a occhi aperti; se la testa cade abbastanza da perdere il volto, scatta comunque `distratto` (volto assente).
+- **Telefono guardato solo con gli occhi (C06, 53% corretto dopo T30, era 45%):** a testa ferma l'abbassamento delle palpebre fa scendere l'EAR come negli occhi socchiusi per stanchezza (36% di frame "chiusi"), mentre `eyeLookDown` medio (0,58) supera di poco la soglia (0,55). È un limite del segnale EAR, non solo di taratura.
+- **Sbadigli e testa che cala (C09, 61% al checkpoint 3, 91% dopo T37 + T30):** durante lo sbadiglio la testa arretra fino a superare `offscreen_pitch_deg` (20°) e vinceva `distratto`. T35 copre l'addormentamento con testa chinata oltre 22° per ≥2 s a occhi chiusi; T37 fa contare come fuori schermo solo la testa girata durante e subito dopo uno sbadiglio (`yawn_grace_s`); se la testa cade abbastanza da perdere il volto, scatta comunque `distratto` (volto assente).
 - **Transizione rapida verso il telefono:** abbassando lo sguardo l'EAR scende 0,6–0,8 s prima che la testa si inclini, potendo far scattare `long_closure_s` (0,5 s) e un falso `affaticato` temporaneo (previsto l'intervento T36).
-- **Cambio di dominio dei modelli addestrati su RLDD:** sia la 1D-CNN sia il RandomForest generalizzano bene dentro UTA-RLDD (CV per persona 0,763 / 0,579 a 16 canali; 0,717 / 0,585 a 14 canali simmetrici), ma su eval set e dev set peggiorano le regole (`rules` 0,824 vs `rules+RF` 0,774 e `rules+1D-CNN` 0,721) per falsi allarmi su `attento` (in particolare lettura e scroll con sguardo basso, con forte calo su `p02` a 0,437). Anche dopo aver tolto l'asimmetria L/R (T27), il divario rimane: la causa principale è il cambio di dominio tra RLDD (sonnolenza reale a casa) e fatica recitata in aula con iPhone.
-- **Campione piccolo e variabilità tra persone (T25):** solo 4 membri del gruppo, con fatica recitata e soglie tarate dalle stesse persone (fuori dall'eval set). Le prestazioni delle regole variano da 0,699 (`p02`) a 0,911 (`p03`), IC 95% bootstrap 0,725–0,904: i numeri sono indicativi e non garantiscono lo stesso livello su estranei.
+- **Cambio di dominio dei modelli addestrati su RLDD:** sia la 1D-CNN sia il RandomForest generalizzano bene dentro UTA-RLDD (CV per persona 0,763 / 0,579 a 16 canali; 0,717 / 0,585 a 14 canali simmetrici), ma su eval set e dev set peggiorano le regole (dopo T37 + T30: `rules` 0,879 vs `rules+RF` 0,827 e `rules+1D-CNN` 0,775) per falsi allarmi su `attento` (in particolare lettura e scroll con sguardo basso, con forte calo su `p02` a 0,437). Anche dopo aver tolto l'asimmetria L/R (T27), il divario rimane: la causa principale è il cambio di dominio tra RLDD (sonnolenza reale a casa) e fatica recitata in aula con iPhone.
+- **Campione piccolo e variabilità tra persone (T25):** solo 4 membri del gruppo, con fatica recitata e soglie tarate dalle stesse persone (fuori dall'eval set). Le prestazioni delle regole variano da 0,797 a 0,932 tra persone (al checkpoint 3: 0,699–0,911), IC 95% bootstrap 0,810–0,939: i numeri sono indicativi e non garantiscono lo stesso livello su estranei.
 - **Casi limite e scenari non misurati:** `s2` (luce scarsa, impossibile oscurare l'aula) e `s3` (occhiali) non sono ancora registrati (T33); `offscreen_gaze_h` (0,18) è al limite per lo sguardo laterale a testa ferma; l'ordine dei casi in `s1` evita l'effetto coda di PERCLOS (60 s) e sbadigli (2 min) nel ritorno ad `attento`. Lo scambio di red team inter-gruppo non si è svolto nella prima giornata: i limiti sopra derivano da eval set congelato, dev set separato (`aula_2`) e prove dal vivo di stress-test.

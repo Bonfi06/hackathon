@@ -12,7 +12,9 @@ ATTENTIVE, DISTRACTED, FATIGUED = 0, 1, 2
 def raw_state(sig: dict[str, float], cfg: dict[str, Any]) -> int:
     """Instantaneous rule-based state (before hysteresis). Distraction wins over fatigue."""
     r = cfg["rules"]
-    if sig["face_absent_s"] > r["distracted_face_absent_s"] or sig["offscreen_pct"] > r["distracted_offscreen_pct"]:
+    run_s = r["distracted_offscreen_run_s"]          # T30: 0 = rule off
+    if (sig["face_absent_s"] > r["distracted_face_absent_s"] or sig["offscreen_pct"] > r["distracted_offscreen_pct"]
+            or (run_s > 0 and sig.get("offscreen_run_s", 0.0) > run_s)):
         return DISTRACTED
     if (sig["perclos"] > r["fatigued_perclos"] or sig["long_closure_recent"] >= 0.5
             or sig["yawns"] >= r["fatigued_yawns"] or sig["head_drop"] >= 0.5):

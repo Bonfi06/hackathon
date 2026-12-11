@@ -62,6 +62,8 @@ class TemporalState:
         self._yawn_since: float | None = None
         self._fallen_since: float | None = None
         self._last_yawn_t = -1e9
+        self._off_since: float | None = None      # T30: start of the current continuous off-screen stretch
+        self._on_since: float | None = None       # T30: start of the current on-screen blip
         self._yawn_counted = False
         self._last_face_t: float | None = None
         self._start_t: float | None = None
@@ -185,6 +187,19 @@ class TemporalState:
         off = looking_down or self.is_off_screen(f, eyes_closed, ignore_pitch=head_fallen, head_turn_only=after_yawn)
         self.offscreen_win.add(t, 1.0 if off else 0.0)
 
+        # T30: how long the face has been off-screen without a break; on-screen blips up to offscreen_run_gap_s
+        # (gaze jitter, one frame back on the screen) do not end the stretch
+        if off:
+            if self._off_since is None:
+                self._off_since = t
+            self._on_since = None
+        else:
+            if self._on_since is None:
+                self._on_since = t
+            if self._off_since is not None and t - self._on_since > tc["offscreen_run_gap_s"]:
+                self._off_since = None
+        offscreen_run_s = t - self._off_since if self._off_since is not None else 0.0
+
         # Yawns: MAR above threshold for yawn_min_s, counted once per episode
         if mouth_open:
             if self._yawn_since is None:
@@ -215,6 +230,7 @@ class TemporalState:
             "perclos": self.perclos_win.mean(),
             "blinks_per_min": self.blink_events.count() / min(blink_window_min, elapsed_min),
             "offscreen_pct": self.offscreen_win.mean(),
+            "offscreen_run_s": float(offscreen_run_s),
             "yawns": float(self.yawn_events.count()),
             "long_closure_recent": float(t - self._last_long_closure_t <= tc["long_closure_memory_s"]),
             "head_drop": float(head_drop),
@@ -224,7 +240,7 @@ class TemporalState:
 
 
 TEMPORAL_COLUMNS = ["eyes_closed", "off_screen", "face_absent_s", "perclos", "blinks_per_min",
-                    "offscreen_pct", "yawns", "long_closure_recent", "head_drop", "calibrated", "ear_closed_thr"]
+                    "offscreen_pct", "offscreen_run_s", "yawns", "long_closure_recent", "head_drop", "calibrated", "ear_closed_thr"]
 
 
 if __name__ == "__main__":

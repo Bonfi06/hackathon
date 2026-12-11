@@ -60,9 +60,11 @@ temporal:
   offscreen_pitch_deg: 20
   offscreen_gaze_h: 0.18     # |iris horizontal ratio - calibrated ratio|
   offscreen_look_down: 0.55  # mean eyeLookDown blendshape (looking at a phone on the desk)
+  offscreen_run_gap_s: 0.6   # T30: on-screen blips up to this long do not end a continuous off-screen stretch (dev set: 0.3 / 0.6 / 1.0)
 
 rules:
   distracted_offscreen_pct: 0.5   # % off-screen frames in the last 10 s
+  distracted_offscreen_run_s: 2.0   # T30: off-screen without a break for longer than this = distratto (0 = off; dev set: 1.5-4 s)
   distracted_face_absent_s: 1.5   # T06: was 3; longest face dropout while attentive was 0.2 s
   fatigued_perclos: 0.15          # PERCLOS over 60 s (attentive max measured: 0.10)
   fatigued_yawns: 2               # yawns in the last temporal.yawn_window_s (60 s)
