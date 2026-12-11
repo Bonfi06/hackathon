@@ -25,6 +25,7 @@ Quick test: python -m src.evaluate --synthetic [--checkpoint <temp .pt>] [--rf-c
 from __future__ import annotations
 
 import argparse
+import sys
 import subprocess
 import time
 from pathlib import Path
@@ -409,6 +410,9 @@ def main() -> None:
                         help="dev set (dataset.dev_dir): prints the report, never touches risultati.md")
     parser.add_argument("--out", default="risultati.md")
     args = parser.parse_args()
+    # Windows consoles and pipes (cp1252) cannot encode some report characters (e.g. U+2212): replace them
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
     cfg = load_config()
 
     data_dir = cfg["dataset"]["dev_dir" if args.dev else "recordings_dir"]
