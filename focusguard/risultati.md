@@ -3,7 +3,7 @@
 Protocollo, metrica e baseline in `eval_set.md`. La parte tra i marcatori è generata da `python -m src.evaluate`; il resto si scrive a mano.
 
 <!-- evaluate.py:start -->
-Generato da `python -m src.evaluate` il 2026-12-11 16:38, commit `c6ee05c`, 4 file, 2775 finestre valutate, modelli: RF `fatigue_rf.joblib`, 1D-CNN `fatigue_cnn.pt`.
+Generato da `python -m src.evaluate` il 2026-12-11 16:41, commit `6106882`, 4 file, 2775 finestre valutate, modelli: RF `fatigue_rf.joblib`, 1D-CNN `fatigue_cnn.pt`.
 
 ## Numero principale (sessione `s1`, 2775 finestre, 4 persone)
 
@@ -81,6 +81,23 @@ Generato da `python -m src.evaluate` il 2026-12-11 16:38, commit `c6ee05c`, 4 fi
 | C08 | affaticato | 240 | 1.000 | 1.000 | 1.000 | 1.000 |
 | C09 | affaticato | 392 | 1.000 | 0.612 | 0.612 | 0.556 |
 
+## Latenza (T26): secondi dall'inizio del caso allo stato giusto
+
+Mediana dei secondi tra il bip che apre il caso e il primo frame in cui lo stato stabile è quello atteso, solo per i casi la cui classe è diversa da quella del caso prima (tra parentesi quanti; "mai" = stato mai raggiunto nel caso). Comprende il tempo di reazione di chi recita e l'isteresi di 1.5 s.
+
+| Sistema | attento | distratto | affaticato |
+| --- | --- | --- | --- |
+| rules | 8.6 s (4) | 6.5 s (8) | 2.1 s (8) |
+| rules + RandomForest | 11.4 s (4) | 6.5 s (8) | 2.0 s (8) |
+| rules + 1D-CNN | 13.0 s (mai 1/4) | 6.5 s (8) | 1.6 s (mai 1/8) |
+
+| Caso | Atteso | rules | rules + RandomForest | rules + 1D-CNN |
+| --- | --- | --- | --- | --- |
+| C02 | attento | 8.6 s (4) | 11.4 s (4) | 13.0 s (mai 1/4) |
+| C03 | distratto | 8.3 s (4) | 8.3 s (4) | 8.3 s (4) |
+| C04 | distratto | 6.5 s (4) | 6.5 s (4) | 6.5 s (4) |
+| C09 | affaticato | 2.1 s (8) | 2.0 s (8) | 1.6 s (mai 1/8) |
+
 ## Casi limite (`s2` luce scarsa, `s3` occhiali): a parte, non entrano nel numero principale
 
 Nessuna registrazione dei casi limite.
@@ -127,6 +144,12 @@ Diagnosi (T15, canali spenti uno alla volta): nei falsi allarmi pesavano palpebr
 **Incertezza (T25).** Con 4 persone gli intervalli al 95% sono larghi (regole 0,725–0,904) e si sovrappongono. Il confronto giusto però è la **differenza appaiata**, calcolata sugli stessi ricampionamenti: regole + RF −0,051 (−0,131 / −0,012) e regole + 1D-CNN −0,103 (−0,224 / +0,002). L'RF peggiora le regole in modo netto; la 1D-CNN quasi certamente, ma l'intervallo tocca lo 0. Sul dev set entrambe le differenze restano sotto lo 0. Non possiamo dire che le regole siano "buone per chiunque": tra persone si va da 0,699 a 0,911.
 
 Conseguenza per la demo: le **regole** restano il sistema principale (tasto `b`), **regole + 1D-CNN** (tasto `m`) si mostra come confronto. Soglia e combinazione del modello si scelgono sul dev set (T32), non su questi numeri.
+
+## Come leggere la latenza (T26)
+
+- **Distratto arriva dopo 6,5 s** (C04 girarsi 6,5 s, C03 telefono 8,3 s): è il ritardo della regola sul 50% di frame fuori schermo negli ultimi 10 s, più 1,5 s di isteresi. In un caso di 20 s quasi un terzo delle finestre è già perso: è il motivo di T30.
+- **Il ritorno ad attento è lento** (8,6 s con le regole, 11–13 s con i modelli): dopo una distrazione la finestra di 10 s deve svuotarsi, e i modelli aggiungono falsi allarmi di fatica.
+- **La latenza conta solo la prima volta** che lo stato è giusto: in C09 le regole arrivano ad affaticato dopo 2,1 s, ma poi lo perdono (61% di finestre corrette) perché vince distratto (vedi T35/T37 nel registro). Latenza e percentuale per caso vanno lette insieme.
 
 ## Limiti emersi
 

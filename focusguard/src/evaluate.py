@@ -5,6 +5,7 @@ Protocol and metric are frozen in eval_set.md:
 - main number = F1 macro over the 3 classes on session s1, per person, then the mean over persons;
 - accuracy and confusion matrix next to it; per-case accuracy (C01-C13) from the order of the labeled runs;
 - limit cases (s2 low light, s3 glasses) reported apart, never in the main number.
+- latency (T26): seconds from the start of each case to the right stable state, when the class changes;
 - uncertainty (T25): block bootstrap over persons, then cases within each person and class; interval of the
   main number and paired difference of each system against the rules (evaluate section of config.yaml).
 Systems, all evaluated at the end of each window, exactly as the live demo would compute them:
@@ -34,8 +35,8 @@ import pandas as pd
 from sklearn.metrics import confusion_matrix, f1_score
 
 from src.config import ROOT, load_config, resolve_path
-from src.dataset import (UNLABELED, WindowSet, add_derived_channels, build_windows, load_sessions, resample,
-                         synthetic_sessions)
+from src.dataset import (UNLABELED, WindowSet, _labeled_runs, add_derived_channels, build_windows, load_sessions,
+                         resample, synthetic_sessions)
 from src.features import feature_columns
 from src.rules import ATTENTIVE, DISTRACTED, FATIGUED, Hysteresis, RuleClassifier
 from src.temporal import TemporalState
@@ -104,8 +105,32 @@ def at_window_end(t: np.ndarray, state: np.ndarray, t_end: np.ndarray) -> np.nda
     return state[np.clip(np.searchsorted(t, t_end + 1e-9, side="right") - 1, 0, len(t) - 1)]
 
 
+def run_latencies(name: str, df: pd.DataFrame, t: np.ndarray, states: dict[str, np.ndarray]) -> list[dict[str, Any]]:
+    """T26: for each labeled run (case), seconds from its first frame (the on-screen cue) to the first frame whose
+    stable state equals the run's label; NaN if never reached. `changed` = the label differs from the previous run's."""
+    lab = df["label"].to_numpy(int)
+    runs = _labeled_runs(lab)
+    session = str(df["session_id"].iloc[0]) if "session_id" in df and len(df) else ""
+    order = CASE_ORDER.get(session, [])
+    rows, prev = [], None
+    for k in range(int(runs.max()) + 1 if len(runs) else 0):
+        idx = np.flatnonzero(runs == k)
+        if not len(idx):
+            continue
+        y = int(lab[idx[0]])
+        for sys_name, st in states.items():
+            hit = idx[st[idx] == y]
+            rows.append({"system": sys_name, "file": name, "session": session, "label": y,
+                         "case": order[k] if k < len(order) else f"tratto{k}",
+                         "changed": prev is not None and prev != y,
+                         "latency": float(t[hit[0]] - t[idx[0]]) if len(hit) else float("nan")})
+        prev = y
+    return rows
+
+
 def predict_all(sessions: list[tuple[str, pd.DataFrame]], ws: WindowSet, cfg: dict[str, Any],
-                predictor=None, rf_predictor=None) -> dict[str, np.ndarray]:
+                predictor=None, rf_predictor=None, latency: list | None = None) -> dict[str, np.ndarray]:
+    """Window-end predictions per system; if `latency` is a list, the per-case latencies (T26) are appended to it."""
     preds = {"rules": np.zeros(len(ws), int)}
     if rf_predictor is not None:
         preds["rules + RandomForest"] = np.zeros(len(ws), int)
@@ -117,15 +142,17 @@ def predict_all(sessions: list[tuple[str, pd.DataFrame]], ws: WindowSet, cfg: di
         if not m.any():
             continue
         t, raw, stable = replay_rules(df, cfg)
-        preds["rules"][m] = at_window_end(t, stable, ws.t_end[m])
+        states = {"rules": stable}
         if rf_predictor is not None:
             t_rf, p_rf = model_track(df, cfg, rf_predictor)
-            preds["rules + RandomForest"][m] = at_window_end(
-                t, combine(t, raw, t_rf, p_rf, cfg, threshold=rf_thr), ws.t_end[m]
-            )
+            states["rules + RandomForest"] = combine(t, raw, t_rf, p_rf, cfg, threshold=rf_thr)
         if predictor is not None:
             t_model, p_model = model_track(df, cfg, predictor)
-            preds["rules + 1D-CNN"][m] = at_window_end(t, combine(t, raw, t_model, p_model, cfg), ws.t_end[m])
+            states["rules + 1D-CNN"] = combine(t, raw, t_model, p_model, cfg)
+        for sys_name, st in states.items():
+            preds[sys_name][m] = at_window_end(t, st, ws.t_end[m])
+        if latency is not None:
+            latency += run_latencies(name, df, t, states)
     return preds
 
 
@@ -172,7 +199,8 @@ def md_table(header: list[str], rows: list[list[Any]]) -> str:
     return "\n".join(lines)
 
 
-def build_report(ws: WindowSet, preds: dict[str, np.ndarray], cfg: dict[str, Any], note: str) -> str:
+def build_report(ws: WindowSet, preds: dict[str, np.ndarray], cfg: dict[str, Any], note: str,
+                 latency: list[dict[str, Any]] | None = None) -> str:
     names = {int(k): v for k, v in cfg["labels"].items()}
     classes = sorted(names)
     cases = case_names(ws)
@@ -243,6 +271,8 @@ def build_report(ws: WindowSet, preds: dict[str, np.ndarray], cfg: dict[str, Any
         return rows
     out += ["## Per caso (sessione `s1`, % di finestre corrette)", "",
             md_table(["Caso", "Atteso", "Finestre"] + list(systems), case_rows(main)), ""]
+    if latency:
+        out += latency_section(latency, names, cfg)
     limits = ~main
     out += ["## Casi limite (`s2` luce scarsa, `s3` occhiali): a parte, non entrano nel numero principale", ""]
     out += [md_table(["Caso", "Atteso", "Finestre"] + list(systems), case_rows(limits)) if limits.any()
@@ -303,6 +333,40 @@ def bootstrap_f1(ws: WindowSet, systems: dict[str, np.ndarray], main: np.ndarray
             f1s.append(f1_from_cm(np.tensordot(counts, cm, axes=(0, 1))))
         out[:, b] = np.mean(f1s, axis=0)
     return {name: out[s] for s, name in enumerate(names)}
+
+
+def latency_section(latency: list[dict[str, Any]], names: dict[int, str], cfg: dict[str, Any]) -> list[str]:
+    """T26: median seconds from the start of a case to the right stable state, only for cases whose class differs
+    from the previous case (otherwise the state is already right and the latency is 0 by construction)."""
+    df = pd.DataFrame(latency)
+    df = df[(df["session"] == MAIN_SESSION) & df["changed"]]
+    if df.empty:
+        return []
+    systems = list(dict.fromkeys(df["system"]))
+
+    def cell(d: pd.DataFrame) -> str:
+        if d.empty:
+            return "-"
+        never = int(d["latency"].isna().sum())
+        med = d["latency"].median()
+        if np.isnan(med):
+            return f"mai ({never}/{len(d)})"
+        return f"{med:.1f} s" + (f" (mai {never}/{len(d)})" if never else f" ({len(d)})")
+
+    by_class = [[sys_name] + [cell(df[(df["system"] == sys_name) & (df["label"] == c)]) for c in sorted(names)]
+                for sys_name in systems]
+    by_case = []
+    for case in sorted(set(df["case"])):
+        d = df[df["case"] == case]
+        by_case.append([case, names[int(d["label"].iloc[0])]] +
+                       [cell(d[d["system"] == sys_name]) for sys_name in systems])
+    hyst = cfg["rules"]["hysteresis_s"]
+    return ["## Latenza (T26): secondi dall'inizio del caso allo stato giusto", "",
+            "Mediana dei secondi tra il bip che apre il caso e il primo frame in cui lo stato stabile è quello atteso, "
+            "solo per i casi la cui classe è diversa da quella del caso prima (tra parentesi quanti; \"mai\" = stato "
+            f"mai raggiunto nel caso). Comprende il tempo di reazione di chi recita e l'isteresi di {hyst} s.", "",
+            md_table(["Sistema"] + [names[c] for c in sorted(names)], by_class), "",
+            md_table(["Caso", "Atteso"] + systems, by_case), ""]
 
 
 def rows_f1(p, y, main, ws, persons, classes) -> float:
@@ -374,7 +438,8 @@ def main() -> None:
         print(f"(no RandomForest model at {rf_ckpt}: skipping rules + RandomForest)")
 
     t0 = time.time()
-    preds = predict_all(sessions, ws, cfg, predictor=predictor, rf_predictor=rf_predictor)
+    latency: list[dict[str, Any]] = []
+    preds = predict_all(sessions, ws, cfg, predictor=predictor, rf_predictor=rf_predictor, latency=latency)
     models_used = []
     if rf_predictor:
         models_used.append(f"RF `{rf_ckpt.name}`")
@@ -387,7 +452,7 @@ def main() -> None:
     warns = protocol_warnings(sessions, ws, cfg)
     if warns:
         note += "\n\n**Attenzione, registrazioni diverse dal protocollo:**\n" + "\n".join(f"- {w}" for w in warns)
-    report = build_report(ws, preds, cfg, note)
+    report = build_report(ws, preds, cfg, note, latency)
     if args.synthetic or args.dev:
         print(report)
     else:
