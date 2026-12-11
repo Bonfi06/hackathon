@@ -1,12 +1,12 @@
 # FocusGuard configuration. Every threshold and parameter lives here, never in code.
 
 camera:
-  source: 0              # camera index (0, 1, 2...) or a stream URL, e.g. "http://192.168.1.10:4747/video" for DroidCam
+  source: "http://172.20.10.1:4747/video"   # DroidCam on the iPhone over its personal hotspot (172.20.10.1 is fixed). Laptop webcam: 0
   max_index_scan: 5      # key "s" cycles through indexes 0..max_index_scan-1
   width: 1280            # requested capture size (the phone may ignore it)
   height: 720
   process_width: 640     # frames are resized to this width before FaceLandmarker (speed)
-  use_dshow: true        # Windows only: open indexes with DirectShow (faster startup)
+  use_dshow: false       # Windows only: true = DirectShow (opens ~1.5 s faster but this laptop webcam is capped at ~10 fps); false = Media Foundation (30 fps)
 
 landmarker:
   model_path: models/face_landmarker.task
