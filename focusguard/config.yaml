@@ -147,6 +147,11 @@ rf:
   fatigue_threshold: 0.5              # P(affaticato) above this -> affaticato (used by evaluate.py)
   seed: 0
 
+evaluate:                         # T25: uncertainty of the main number (src/evaluate.py)
+  bootstrap_n: 1000               # block bootstrap draws: persons with replacement, then their cases (runs)
+  ci: 0.95                        # percentile interval
+  seed: 0
+
 labels:
   0: attento
   1: distratto

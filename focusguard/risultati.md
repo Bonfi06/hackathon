@@ -3,25 +3,35 @@
 Protocollo, metrica e baseline in `eval_set.md`. La parte tra i marcatori è generata da `python -m src.evaluate`; il resto si scrive a mano.
 
 <!-- evaluate.py:start -->
-Generato da `python -m src.evaluate` il 2026-12-11 15:07, commit `61ccfc0`, 4 file, 2775 finestre valutate, modelli: RF `fatigue_rf.joblib`, 1D-CNN `fatigue_cnn.pt`.
+Generato da `python -m src.evaluate` il 2026-12-11 16:38, commit `c6ee05c`, 4 file, 2775 finestre valutate, modelli: RF `fatigue_rf.joblib`, 1D-CNN `fatigue_cnn.pt`.
 
 ## Numero principale (sessione `s1`, 2775 finestre, 4 persone)
 
-| Sistema | F1 macro (media per persona) | Accuracy | F1 macro (tutte le finestre) |
+| Sistema | F1 macro (media per persona) | IC 95% (bootstrap) | min–max per persona | Accuracy | F1 macro (tutte le finestre) |
+| --- | --- | --- | --- | --- | --- |
+| classe più frequente (affaticato) | 0.180 | 0.172–0.187 | 0.179–0.181 | 0.369 | 0.180 |
+| rules | 0.824 | 0.725–0.904 | 0.699–0.911 | 0.818 | 0.825 |
+| rules + RandomForest | 0.774 | 0.650–0.882 | 0.652–0.904 | 0.773 | 0.778 |
+| rules + 1D-CNN | 0.721 | 0.524–0.863 | 0.437–0.883 | 0.733 | 0.733 |
+
+## Differenza rispetto alle regole (bootstrap appaiato)
+
+1000 ricampionamenti a blocchi: le persone con reinserimento, poi i casi di ogni persona, classe per classe (le finestre di un caso restano insieme perché si sovrappongono). Con solo 4 persone l'intervallo è indicativo. Se l'intervallo della differenza contiene lo 0, la differenza non è dimostrata.
+
+| Sistema | Differenza F1 (sistema − regole) | IC 95% | Ricampionamenti in cui batte le regole |
 | --- | --- | --- | --- |
-| classe più frequente (affaticato) | 0.180 | 0.369 | 0.180 |
-| rules | 0.824 | 0.817 | 0.825 |
-| rules + RandomForest | 0.773 | 0.773 | 0.778 |
-| rules + 1D-CNN | 0.755 | 0.752 | 0.755 |
+| classe più frequente (affaticato) | -0.645 | -0.725 / -0.545 | 0% |
+| rules + RandomForest | -0.051 | -0.131 / -0.012 | 0% |
+| rules + 1D-CNN | -0.103 | -0.224 / +0.002 | 3% |
 
 ## F1 macro per persona
 
 | Persona | Finestre | classe più frequente (affaticato) | rules | rules + RandomForest | rules + 1D-CNN |
 | --- | --- | --- | --- | --- | --- |
-| p01 | 687 | 0.181 | 0.841 | 0.705 | 0.826 |
-| p02 | 696 | 0.179 | 0.698 | 0.663 | 0.665 |
-| p03 | 696 | 0.179 | 0.911 | 0.904 | 0.820 |
-| p04 | 696 | 0.179 | 0.846 | 0.818 | 0.711 |
+| p01 | 687 | 0.181 | 0.841 | 0.721 | 0.883 |
+| p02 | 696 | 0.179 | 0.699 | 0.652 | 0.437 |
+| p03 | 696 | 0.179 | 0.911 | 0.904 | 0.798 |
+| p04 | 696 | 0.179 | 0.846 | 0.817 | 0.767 |
 
 ## Matrici di confusione (righe = vero, colonne = predetto)
 
@@ -39,37 +49,37 @@ Generato da `python -m src.evaluate` il 2026-12-11 15:07, commit `61ccfc0`, 4 fi
 | --- | --- | --- | --- |
 | attento | 689 | 43 | 49 |
 | distratto | 46 | 746 | 178 |
-| affaticato | 0 | 191 | 833 |
+| affaticato | 0 | 190 | 834 |
 
 **rules + RandomForest**
 
 | vero \ predetto | attento | distratto | affaticato |
 | --- | --- | --- | --- |
 | attento | 566 | 45 | 170 |
-| distratto | 44 | 746 | 180 |
-| affaticato | 0 | 191 | 833 |
+| distratto | 49 | 746 | 175 |
+| affaticato | 0 | 190 | 834 |
 
 **rules + 1D-CNN**
 
 | vero \ predetto | attento | distratto | affaticato |
 | --- | --- | --- | --- |
-| attento | 553 | 43 | 185 |
-| distratto | 56 | 746 | 168 |
-| affaticato | 40 | 195 | 789 |
+| attento | 477 | 45 | 259 |
+| distratto | 41 | 746 | 183 |
+| affaticato | 22 | 190 | 812 |
 
 ## Per caso (sessione `s1`, % di finestre corrette)
 
 | Caso | Atteso | Finestre | classe più frequente (affaticato) | rules | rules + RandomForest | rules + 1D-CNN |
 | --- | --- | --- | --- | --- | --- | --- |
-| C01 | attento | 392 | 0.000 | 0.977 | 0.829 | 0.811 |
-| C02 | attento | 389 | 0.000 | 0.787 | 0.620 | 0.604 |
+| C01 | attento | 392 | 0.000 | 0.977 | 0.824 | 0.605 |
+| C02 | attento | 389 | 0.000 | 0.787 | 0.625 | 0.617 |
 | C03 | distratto | 248 | 0.000 | 0.722 | 0.722 | 0.722 |
 | C04 | distratto | 240 | 0.000 | 0.900 | 0.900 | 0.900 |
 | C05 | distratto | 244 | 0.000 | 1.000 | 1.000 | 1.000 |
 | C06 | distratto | 238 | 0.000 | 0.450 | 0.450 | 0.450 |
-| C07 | affaticato | 392 | 1.000 | 0.901 | 0.901 | 0.857 |
-| C08 | affaticato | 240 | 1.000 | 1.000 | 1.000 | 0.996 |
-| C09 | affaticato | 392 | 1.000 | 0.612 | 0.612 | 0.546 |
+| C07 | affaticato | 392 | 1.000 | 0.903 | 0.903 | 0.903 |
+| C08 | affaticato | 240 | 1.000 | 1.000 | 1.000 | 1.000 |
+| C09 | affaticato | 392 | 1.000 | 0.612 | 0.612 | 0.556 |
 
 ## Casi limite (`s2` luce scarsa, `s3` occhiali): a parte, non entrano nel numero principale
 
@@ -103,16 +113,20 @@ La correzione della T05 (sguardo in basso = fuori schermo) risolve il caso con l
 
 ## Perché regole + modello non battono le regole
 
-Sull'eval set i modelli addestrati su RLDD **peggiorano** le sole regole: F1 macro 0,824 (regole), 0,773 (regole + RandomForest), 0,755 (regole + 1D-CNN). Lo riportiamo così com'è: soglia del modello e combinazione non sono state toccate dopo aver visto questi numeri.
+**Checkpoint 3 (modelli di T14, 16 canali):** sull'eval set i modelli addestrati su RLDD **peggiorano** le sole regole: F1 macro 0,824 (regole), 0,773 (regole + RandomForest), 0,755 (regole + 1D-CNN). Soglia del modello e combinazione non sono state toccate dopo aver visto questi numeri.
 
-Cosa dicono le matrici di confusione:
-1. **Distratto è identico** nei tre sistemi (746 finestre giuste), perché distratto lo decidono sempre le regole. La differenza sta tutta tra attento e affaticato.
-2. **Il danno è sui falsi allarmi di fatica.** Le finestre attento predette affaticato passano da 49 (regole) a 170 (RF) e 185 (1D-CNN). I casi di lettura e lavoro al PC peggiorano: C01 da 98% a 83% / 81%, C02 da 79% a 62% / 60%.
-3. **Sulla fatica i modelli non aggiungono nulla.** L'RF riconosce le stesse 833 finestre affaticato delle regole, la 1D-CNN ne riconosce meno (789). C09 resta il caso di fatica più difficile per tutti.
+Cosa dicevano le matrici di confusione:
+1. **Distratto è identico** in tutti i sistemi (746 finestre giuste), perché distratto lo decidono sempre le regole. La differenza sta tutta tra attento e affaticato.
+2. **Il danno è sui falsi allarmi di fatica.** Le finestre attento predette affaticato passavano da 49 (regole) a 170 (RF) e 185 (1D-CNN). C01 da 98% a 83% / 81%, C02 da 79% a 62% / 60%.
+3. **Sulla fatica i modelli non aggiungono nulla.** L'RF riconosce le stesse finestre affaticato delle regole, la 1D-CNN qualcuna in meno.
 
-Ipotesi, non verificata: **cambio di dominio.** In cross-validation su RLDD la 1D-CNN fa 0,763 e l'RF 0,579 (vedi `registro.md`, T14). RLDD però è sonnolenza vera, registrata a casa con webcam diverse; il nostro eval set è fatica recitata, ripresa dall'iPhone (DroidCam) in aula. Il modello sembra leggere come "stanco" anche la lettura con lo sguardo in basso e la poca mobilità di chi è concentrato.
+Diagnosi (T15, canali spenti uno alla volta): nei falsi allarmi pesavano palpebre basse e sguardo in basso (`bs_eyeBlinkLeft`, `bs_eyeLookDownLeft`, `ear_rel`, `dpitch`), quasi solo l'occhio sinistro. Leggendo o scorrendo una pagina gli occhi scendono: in RLDD quel movimento c'è quasi solo nella sonnolenza. Ipotesi principale: **cambio di dominio** tra RLDD (sonnolenza vera, a casa) e la nostra fatica recitata ripresa dall'iPhone.
 
-Conseguenza per la demo: le **regole** restano il sistema principale (tasto `b`), **regole + 1D-CNN** (tasto `m`) si mostra come confronto. Una soglia diversa per il modello andrebbe scelta su dati nostri fuori dall'eval set, non su questi numeri.
+**Dopo T27 (canali sinistra/destra mediati, 14 canali, modelli riaddestrati):** RF 0,773 → **0,774**, 1D-CNN 0,755 → **0,721** sull'eval set; sul dev set (T24) RF 0,724 → 0,733, 1D-CNN 0,737 → 0,706. La simmetria toglie la scorciatoia sull'occhio sinistro ma non i falsi allarmi: per la 1D-CNN le finestre attento predette affaticato salgono da 185 a 259, e **p02 crolla** (0,437 sull'eval set, 0,480 sul dev set), quindi il problema è il dominio, non solo l'asimmetria.
+
+**Incertezza (T25).** Con 4 persone gli intervalli al 95% sono larghi (regole 0,725–0,904) e si sovrappongono. Il confronto giusto però è la **differenza appaiata**, calcolata sugli stessi ricampionamenti: regole + RF −0,051 (−0,131 / −0,012) e regole + 1D-CNN −0,103 (−0,224 / +0,002). L'RF peggiora le regole in modo netto; la 1D-CNN quasi certamente, ma l'intervallo tocca lo 0. Sul dev set entrambe le differenze restano sotto lo 0. Non possiamo dire che le regole siano "buone per chiunque": tra persone si va da 0,699 a 0,911.
+
+Conseguenza per la demo: le **regole** restano il sistema principale (tasto `b`), **regole + 1D-CNN** (tasto `m`) si mostra come confronto. Soglia e combinazione del modello si scelgono sul dev set (T32), non su questi numeri.
 
 ## Limiti emersi
 

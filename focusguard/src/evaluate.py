@@ -5,6 +5,8 @@ Protocol and metric are frozen in eval_set.md:
 - main number = F1 macro over the 3 classes on session s1, per person, then the mean over persons;
 - accuracy and confusion matrix next to it; per-case accuracy (C01-C13) from the order of the labeled runs;
 - limit cases (s2 low light, s3 glasses) reported apart, never in the main number.
+- uncertainty (T25): block bootstrap over persons, then cases within each person and class; interval of the
+  main number and paired difference of each system against the rules (evaluate section of config.yaml).
 Systems, all evaluated at the end of each window, exactly as the live demo would compute them:
 1. most frequent class among the eval windows;
 2. rules: TemporalState + RuleClassifier replayed on the whole file from its start with the current config.yaml,
@@ -183,14 +185,39 @@ def build_report(ws: WindowSet, preds: dict[str, np.ndarray], cfg: dict[str, Any
     persons = sorted(set(ws.participant[main]))
     out = [note, ""]
 
-    # Main table
-    rows = []
+    # Main table, with the uncertainty (T25)
+    ec = cfg.get("evaluate", {})
+    n_boot, ci = int(ec.get("bootstrap_n", 1000)), float(ec.get("ci", 0.95))
+    boot = bootstrap_f1(ws, systems, main, persons, classes, n_boot, int(ec.get("seed", 0)))
+    lo_q, hi_q = (1 - ci) / 2, 1 - (1 - ci) / 2
+    rows, point = [], {}
     for sys_name, p in systems.items():
         per_person = [f1m(y[main & (ws.participant == q)], p[main & (ws.participant == q)], classes) for q in persons]
-        rows.append([sys_name, float(np.mean(per_person)), float((p[main] == y[main]).mean()),
-                     f1m(y[main], p[main], classes)])
+        point[sys_name] = float(np.mean(per_person))
+        lo, hi = np.quantile(boot[sys_name], [lo_q, hi_q])
+        rows.append([sys_name, point[sys_name], f"{lo:.3f}–{hi:.3f}", f"{min(per_person):.3f}–{max(per_person):.3f}",
+                     float((p[main] == y[main]).mean()), f1m(y[main], p[main], classes)])
     out += [f"## Numero principale (sessione `{MAIN_SESSION}`, {int(main.sum())} finestre, {len(persons)} persone)", "",
-            md_table(["Sistema", "F1 macro (media per persona)", "Accuracy", "F1 macro (tutte le finestre)"], rows), ""]
+            md_table(["Sistema", "F1 macro (media per persona)", f"IC {ci:.0%} (bootstrap)", "min–max per persona",
+                      "Accuracy", "F1 macro (tutte le finestre)"], rows), ""]
+
+    # Paired differences against the rules: same bootstrap draws, so the person/case effects cancel out
+    if "rules" in systems:
+        rows = []
+        for sys_name in systems:
+            if sys_name == "rules":
+                continue
+            d = boot[sys_name] - boot["rules"]
+            lo, hi = np.quantile(d, [lo_q, hi_q])
+            rows.append([sys_name, f"{point[sys_name] - point['rules']:+.3f}", f"{lo:+.3f} / {hi:+.3f}",
+                         f"{float((d > 0).mean()):.0%}"])
+        out += ["## Differenza rispetto alle regole (bootstrap appaiato)", "",
+                f"{n_boot} ricampionamenti a blocchi: le persone con reinserimento, poi i casi di ogni persona, classe per classe "
+                "(le finestre di un caso restano insieme perché si sovrappongono). Con solo "
+                f"{len(persons)} persone l'intervallo è indicativo. Se l'intervallo della differenza contiene lo 0, "
+                "la differenza non è dimostrata.", "",
+                md_table(["Sistema", "Differenza F1 (sistema − regole)", f"IC {ci:.0%}",
+                          "Ricampionamenti in cui batte le regole"], rows), ""]
 
     # Per person
     rows = [[q, int((main & (ws.participant == q)).sum())] +
@@ -234,6 +261,48 @@ def build_report(ws: WindowSet, preds: dict[str, np.ndarray], cfg: dict[str, Any
                 f"{float((p[m] == y[m]).mean()):.0%} di finestre corrette, l'errore più frequente è `{pred_txt}`. "
                 f"La spiegazione va scritta a mano sotto, fuori dai marcatori.", ""]
     return "\n".join(out)
+
+
+def f1_from_cm(cm: np.ndarray) -> np.ndarray:
+    """F1 macro from confusion matrices (..., C, C), rows = true; a class never true nor predicted counts 0 (as f1m)."""
+    tp = np.diagonal(cm, axis1=-2, axis2=-1).astype(float)
+    den = 2 * tp + (cm.sum(-2) - tp) + (cm.sum(-1) - tp)
+    return np.where(den > 0, 2 * tp / np.maximum(den, 1), 0.0).mean(-1)
+
+
+def bootstrap_f1(ws: WindowSet, systems: dict[str, np.ndarray], main: np.ndarray, persons: list[str],
+                 classes: list[int], n: int, seed: int) -> dict[str, np.ndarray]:
+    """Block bootstrap of the main number (mean over persons of the F1 macro), the same draws for every system.
+
+    Each draw takes len(persons) persons with replacement, then for each drawn person their labeled runs (cases) with
+    replacement, separately for each true class, so every draw keeps the protocol's number of cases per class (a draw
+    without a whole class would make the F1 macro collapse). Windows of one run stay together: they overlap (hop
+    0.5 s, 3 s long), so resampling single windows would give a falsely narrow interval. Returns {system: (n,) array}.
+    """
+    names, c = list(systems), len(classes)
+    y_idx = np.searchsorted(classes, ws.y)
+    per_person, strata = [], []                         # (systems, runs, C, C) confusion matrices per run
+    for q in persons:
+        m = main & (ws.participant == q)
+        runs = pd.factorize(pd.Series(ws.session[m]).astype(str) + "#" + pd.Series(ws.segment[m]).astype(str))[0]
+        cm = np.zeros((len(names), runs.max() + 1, c, c))
+        for s, name in enumerate(names):
+            p_idx = np.searchsorted(classes, systems[name][m])
+            np.add.at(cm[s], (runs, y_idx[m], p_idx), 1)
+        per_person.append(cm)
+        run_class = cm[0].sum(-1).argmax(-1)            # true class of each run (one label per run)
+        strata.append([np.flatnonzero(run_class == k) for k in range(c) if (run_class == k).any()])
+    rng = np.random.default_rng(seed)
+    out = np.zeros((len(names), n))
+    for b in range(n):
+        f1s = []
+        for k in rng.integers(0, len(persons), len(persons)):
+            cm = per_person[k]
+            drawn = np.concatenate([g[rng.integers(0, len(g), len(g))] for g in strata[k]])
+            counts = np.bincount(drawn, minlength=cm.shape[1])
+            f1s.append(f1_from_cm(np.tensordot(counts, cm, axes=(0, 1))))
+        out[:, b] = np.mean(f1s, axis=0)
+    return {name: out[s] for s, name in enumerate(names)}
 
 
 def rows_f1(p, y, main, ws, persons, classes) -> float:
