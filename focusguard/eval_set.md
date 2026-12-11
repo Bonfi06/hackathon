@@ -26,20 +26,23 @@ Il consenso si chiede a voce prima di registrare e si segna qui. Chi lo ritira f
 ## Allestimento (uguale per tutti)
 
 - Stesso portatile e stessa camera per tutte e 4 le persone, camera sopra lo schermo, viso a 50–70 cm, luce normale della stanza.
-- Una sola persona nell'inquadratura: l'operatore sta di lato, fuori campo.
+- Una sola persona nell'inquadratura.
 - Il telefono del partecipante è sul tavolo, a destra della tastiera.
 - A schermo c'è un testo da leggere, lo stesso per tutti (per esempio una voce di Wikipedia).
-- **L'operatore preme i tasti, non il partecipante**, così chi registra non guarda la tastiera. L'operatore legge ad alta voce il caso successivo e tiene il tempo con un cronometro.
+- Camera usata per tutte le registrazioni: iPhone con DroidCam via hotspot (`--source http://172.20.10.1:4747/video`), app in primo piano e schermo sempre acceso.
 
 ## Come si etichetta
 
-- I primi 10 s sono la calibrazione automatica: il partecipante guarda lo schermo con gli occhi aperti e si preme niente (le righe restano a `-1`, non etichettate).
-- All'inizio di ogni caso l'operatore preme la classe (`1` attento, `2` distratto, `3` affaticato).
-- **Alla fine di ogni caso l'operatore preme `0` per circa 2 s**, e il partecipante cambia azione in quei 2 s (posa il telefono, si risiede, ecc.). Così:
+Si registra con **`src/record_guided.py`**: lo schermo dice al partecipante cosa fare e le etichette le mette il programma seguendo la scaletta. L'operatore non serve.
+
+- Prima 10 s di conto alla rovescia (non si registra niente), poi **10 s di calibrazione** automatica: il partecipante guarda lo schermo con gli occhi aperti (righe a `-1`, non etichettate).
+- Ogni caso dura esattamente quanto scritto nella tabella, con l'etichetta del caso. **Tra un caso e l'altro c'è una pausa di 3 s etichettata `-1`**, in cui il partecipante legge l'istruzione successiva e cambia azione (posa il telefono, si risiede, ecc.). Un beep acuto segna l'inizio di un caso, uno basso la pausa. Così:
   - i frame di transizione, ambigui, non vengono valutati;
   - ogni caso è un tratto di etichetta separato da `-1`, e in valutazione l'ordine dei tratti dice di quale caso si tratta.
 - L'etichetta è lo stato che il partecipante sta recitando. Il ritardo del sistema nel cambiare stato conta come errore, come in uso reale.
-- Se qualcosa va storto (risata, starnuto, qualcuno entra nell'inquadratura) si preme `0` finché non passa e si riprende il caso dall'inizio.
+- Se qualcosa va storto (risata, starnuto, qualcuno entra nell'inquadratura) si interrompe con `q` e si rifà la sessione intera con `--overwrite`.
+
+Nota: la prima prova di `p01` è stata fatta con `src/record.py` e i tasti premuti da un operatore. Non ha seguito la scaletta (8 tratti invece di 18), quindi è stata spostata in `data/recordings_scartate/` e non entra nella valutazione. Da lì si è passati alla registrazione guidata.
 
 ## I casi
 
@@ -61,9 +64,9 @@ Il consenso si chiede a voce prima di registrare e si segna qui. Chi lo ritira f
 
 ## Protocollo per persona
 
-### Sessione `s1` (circa 8 minuti)
+### Sessione `s1` (circa 8,5 minuti)
 
-`python -m src.record --participant p0X --session s1`
+`python -m src.record_guided --participant p0X --session s1 --source http://172.20.10.1:4747/video`
 
 | Fase | Sequenza | Durata |
 | --- | --- | --- |
@@ -78,16 +81,16 @@ Perché quest'ordine:
 
 ### Sessione `s2`, luce scarsa (circa 1,5 minuti)
 
-`python -m src.record --participant p0X --session s2`
+`python -m src.record_guided --participant p0X --session s2 --source http://172.20.10.1:4747/video`
 
-Calibrazione di 10 s con la luce normale, poi `0` mentre si spegne la luce, C10 → C11, `q`.
+Calibrazione di 10 s con la luce normale; nella prima pausa si spegne la luce; poi C10 → C11. La finestra si chiude da sola.
 La calibrazione con la luce normale simula la luce che cala durante una sessione vera.
 
 ### Sessione `s3`, occhiali (circa 1,5 minuti)
 
-`python -m src.record --participant p0X --session s3`
+`python -m src.record_guided --participant p0X --session s3 --source http://172.20.10.1:4747/video`
 
-Calibrazione di 10 s **con gli occhiali già indossati** (come farebbe chi li porta sempre), poi C12 → C13, `q`.
+Calibrazione di 10 s **con gli occhiali già indossati** (come farebbe chi li porta sempre), poi C12 → C13. La finestra si chiude da sola.
 La registra chi porta occhiali da vista. Se nel gruppo non li porta nessuno, si usano occhiali da vista o da lettura prestati. Se non ce ne sono, C12 e C13 si segnano "non registrati" e il limite va scritto nel README. Gli occhiali da sole sono fuori ambito (vedi il canvas).
 
 ### Controlli subito dopo ogni registrazione (T12)
