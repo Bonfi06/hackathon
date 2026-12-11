@@ -120,6 +120,20 @@ dataset:
     - perclos                     # 60 s context the 3 s window alone would not see
     - blinks_per_min
 
+model:
+  checkpoint: models/fatigue_cnn.pt   # weights + channels + normalization (src/train.py)
+  hidden: [32, 64, 64]                # Conv1d channels, one block each (Conv1d + BatchNorm + ReLU)
+  kernel_size: 5                      # 5 steps = 0.33 s at 15 fps
+  dropout: 0.3
+  lr: 0.001
+  weight_decay: 0.0001
+  batch_size: 128
+  max_epochs: 30
+  patience: 5                         # early stopping on validation F1 macro (held-out persons)
+  max_minutes: 6                      # hard time budget for cross-validation (checked every epoch): total < 10 min on CPU
+  fatigue_threshold: 0.5              # P(affaticato) above this -> affaticato (used by evaluate.py and live)
+  seed: 0
+
 labels:
   0: attento
   1: distratto
