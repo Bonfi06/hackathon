@@ -124,7 +124,7 @@ def main() -> None:
     temporal = TemporalState(cfg)
     rules = RuleClassifier(cfg)
     model = LiveFatigueModel(cfg, args.model)
-    use_model = model.available            # start in "m" if the model exists, else rules only
+    use_model = False                      # rules are the main system (T15: rules 0.824 > rules + 1D-CNN 0.755); "m" to compare
     ear_hist: deque[tuple[float, float]] = deque()
     rows: list[dict[str, float]] = []
     t_fps, n_fps, fps = time.monotonic(), 0, 0.0
