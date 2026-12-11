@@ -18,10 +18,10 @@ Il consenso si chiede a voce prima di registrare e si segna qui. Chi lo ritira f
 
 | ID | Consenso (sì, ora) | Occhiali da vista | s1 | s2 | s3 | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| p01 |  | sì, anche in `s1` | ✅ 18/18 tratti | non registrabile in aula | — (già con occhiali in `s1`) | `s1` registrata con gli occhiali da vista, che p01 porta sempre |
-| p02 |  |  | ✅ 18/18 tratti | non registrabile in aula |  |  |
-| p03 |  |  | ✅ 18/18 tratti | non registrabile in aula |  |  |
-| p04 |  |  | ✅ 18/18 tratti | non registrabile in aula |  |  |
+| p01 | sì | sì, anche in `s1` | ✅ 18/18 tratti | non registrabile in aula | — (già con occhiali in `s1`) | `s1` registrata con gli occhiali da vista, che p01 porta sempre |
+| p02 | sì | no | ✅ 18/18 tratti | non registrabile in aula | — (non porta occhiali) |  |
+| p03 | sì | sì, anche in `s1` | ✅ 18/18 tratti | non registrabile in aula | — (già con occhiali in `s1`) | `s1` registrata con gli occhiali da vista, che p03 porta sempre |
+| p04 | sì | no | ✅ 18/18 tratti | non registrabile in aula | — (non porta occhiali) |  |
 
 ## Allestimento (uguale per tutti)
 
@@ -93,7 +93,7 @@ La calibrazione con la luce normale simula la luce che cala durante una sessione
 `python -m src.record_guided --participant p0X --session s3 --source http://172.20.10.1:4747/video`
 
 Calibrazione di 10 s **con gli occhiali già indossati** (come farebbe chi li porta sempre), poi C12 → C13. La finestra si chiude da sola.
-La registra chi porta occhiali da vista. Se nel gruppo non li porta nessuno, si usano occhiali da vista o da lettura prestati. Se non ce ne sono, C12 e C13 si segnano "non registrati" e il limite va scritto nel README. Gli occhiali da sole sono fuori ambito (vedi il canvas).
+La registra chi porta occhiali da vista. **In G1 non è stata registrata**: p01 e p03 portano sempre gli occhiali e li avevano già in `s1`, quindi metà del numero principale è misurata su persone con occhiali, mentre p02 e p04 non li portano. Il confronto con e senza occhiali sulla stessa persona (C12, C13) non è misurato. Se nel gruppo non li porta nessuno, si usano occhiali da vista o da lettura prestati. Se non ce ne sono, C12 e C13 si segnano "non registrati" e il limite va scritto nel README. Gli occhiali da sole sono fuori ambito (vedi il canvas).
 
 ### Controlli subito dopo ogni registrazione (T12)
 
