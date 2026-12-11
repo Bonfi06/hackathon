@@ -14,12 +14,12 @@ Camera (telefono / webcam)
         └─► Feature per frame (EAR, MAR, yaw/pitch/roll, iride, blendshapes, face_present)
               ├─► Segnali temporali (PERCLOS 60 s, ammiccamenti/min, sbadigli 2 min, % fuori schermo 10 s, calo testa)
               │     └─► Baseline a soglie (rules.py) ──────────────┐
-              └─► Finestre scorrevoli da 3 s (passo 0,5 s)         ├──► Isteresi 2 s ──► Stato live + avviso pausa
+              └─► Finestre scorrevoli da 3 s (passo 0,5 s)         ├──► Isteresi 1,5 s ──► Stato live + avviso pausa
                     └─► 1D-CNN PyTorch (attento vs affaticato) ────┘
                                                                    └──► Feature numeriche (.parquet)
 ```
 
-- **Combinazione regole + modello:** se le regole rilevano **`distratto`** (sguardo fuori schermo o volto assente, segnale geometrico diretto), vince `distratto`; altrimenti la **1D-CNN** (addestrata su finestre temporali da 3 s del dataset UTA-RLDD) decide tra `attento` e `affaticato`. Allo stato finale si applica la stessa isteresi di 2 s, così il sistema completo a 3 classi è direttamente confrontabile con le sole regole e con la baseline di classe più frequente.
+- **Combinazione regole + modello:** se le regole rilevano **`distratto`** (sguardo fuori schermo o volto assente, segnale geometrico diretto), vince `distratto`; altrimenti la **1D-CNN** (addestrata su finestre temporali da 3 s del dataset UTA-RLDD, 14 canali simmetrici L/R) decide tra `attento` e `affaticato`. Allo stato finale si applica la stessa isteresi di **1,5 s**, così il sistema completo a 3 classi è direttamente confrontabile con le sole regole e con la baseline di classe più frequente. Poiché sull'eval set le sole regole battono i modelli (F1 macro **0,824** vs 0,774 RF e 0,721 1D-CNN; vedi [`risultati.md`](risultati.md)), la demo live parte sulle **regole** (tasto `b`) e mostra **regole + 1D-CNN** (tasto `m`) come confronto.
 - **Requisiti prestazionali:** esecuzione in tempo reale su portatile **senza GPU** (almeno **15 fps** su CPU; verificato a ~30 fps con iPhone DroidCam e Media Foundation); avvio in meno di un minuto, inclusi i 10 s di calibrazione automatica iniziale.
 - **Privacy by design:** il video **non viene mai salvato su disco**, nemmeno temporaneamente. Vengono salvate solo feature numeriche per frame in formato `.parquet`, esclusivamente in locale e solo per i membri del gruppo che hanno dato consenso esplicito (`--no-save` per eventuali volontari in demo).
 
@@ -31,8 +31,9 @@ Camera (telefono / webcam)
 focusguard/
 ├── README.md                  # questa guida
 ├── canvas.md                  # obiettivo, metrica, baseline, eval set, rischi e criteri di successo
-├── eval_set.md                # protocollo di registrazione e 13 casi di test con etichetta attesa
-├── registro.md                # registro delle decisioni tecniche e dell'uso dell'AI
+├── eval_set.md                # protocollo di registrazione (eval set + dev set) e 13 casi con etichetta attesa
+├── risultati.md               # numeri sull'eval set, incertezza bootstrap, caso di errore e limiti emersi
+├── registro.md                # registro delle decisioni tecniche, cambi dopo il freeze e uso dell'AI
 ├── config.yaml                # tutte le soglie e i parametri (mai cablati nel codice)
 ├── requirements.txt           # dipendenze Python
 ├── models/                    # face_landmarker.task + checkpoint modello (gitignored)
@@ -42,17 +43,20 @@ focusguard/
     ├── config.py              # caricamento configurazione
     ├── capture.py             # apertura camera/stream, risoluzione, FPS
     ├── landmarks.py           # wrapper MediaPipe FaceLandmarker (solo Tasks API, mai solutions)
-    ├── features.py            # EAR, MAR, posa della testa, iride, blendshapes
-    ├── temporal.py            # calibrazione 10 s e finestre scorrevoli (PERCLOS, sbadigli, sguardo)
-    ├── rules.py               # baseline a soglie + isteresi
-    ├── live.py                # demo live OpenCV con overlay, grafico EAR e banner pausa
-    ├── record.py              # registrazione eval set con etichettatura live da tastiera
+    ├── features.py            # EAR, MAR, posa della testa, iride, blendshapes (21 colonne congelate)
+    ├── temporal.py            # calibrazione 10 s e finestre scorrevoli (PERCLOS, sbadigli, sguardo, testa)
+    ├── rules.py               # baseline a soglie + isteresi (1,5 s)
+    ├── live_model.py          # inferenza 1D-CNN live sul buffer degli ultimi 3 s (regole + modello)
+    ├── live.py                # demo live OpenCV con overlay, grafico EAR, tasti b/m e banner pausa
+    ├── tune_signals.py        # strumento di taratura interattiva dei segnali (solo numeri in data/tuning/)
+    ├── record.py              # registrazione manuale con etichettatura da tastiera
+    ├── record_guided.py       # registrazione guidata con scaletta automatica e beep (--dev per dev set)
     ├── extract_rldd.py        # estrazione feature dai video UTA-RLDD
-    ├── dataset.py             # finestre da 3 s (passo 0,5 s), split per persona e normalizzazione z-score
+    ├── dataset.py             # finestre da 3 s (passo 0,5 s), ricalcolo temporale, 14 canali L/R simmetrici, z-score
     ├── model.py               # architettura 1D-CNN (attento vs affaticato) e predictor
     ├── train.py               # cross-validation per persona e addestramento 1D-CNN su RLDD
     ├── train_rf.py            # baseline intermedia RandomForest su statistiche per finestra (mean/std/min/max)
-    └── evaluate.py            # valutazione sull'eval set: classe più frequente vs regole vs regole+RF vs regole+1D-CNN
+    └── evaluate.py            # valutazione su eval/dev set (--dev, --synthetic), bootstrap a blocchi e risultati.md
 ```
 
 ---
@@ -97,14 +101,16 @@ Eseguire i comandi dalla cartella `focusguard/`:
 | `python -m src.features` | stampa EAR, MAR, yaw, pitch, sguardo |
 | `python -m src.temporal` | test su sequenza sintetica, senza camera |
 | `python -m src.rules` | test delle regole e dell'isteresi su sequenza sintetica |
-| `python -m src.live` | demo live (`c` ricalibra EAR/posa, `s` cambia sorgente, `q` esce e salva le feature) |
-| `python -m src.record --participant p01 --session s1` | registra l'eval set: `1` attento, `2` distratto, `3` affaticato, `0` scarta, `c` ricalibra, `q` salva |
+| `python -m src.live` | demo live (`b` solo regole [default], `m` regole + 1D-CNN, `c` ricalibra, `s` sorgente, `q` esce) |
+| `python -m src.live_model` | self-test del wrapper 1D-CNN live su sequenza sintetica |
+| `python -m src.record_guided --participant p01 --session s1` | registrazione guidata del protocollo `eval_set.md` (`--dev` salva in `data/dev/`) |
+| `python -m src.record --participant p01 --session s1` | registrazione manuale da tastiera (`1` attento, `2` distratto, `3` affaticato, `0` scarta, `q` salva) |
 | `python -m src.extract_rldd` | estrae le feature dai video UTA-RLDD in `data/rldd_videos/<persona>/<0\|10>.*` (prova veloce: `--limit 1 --max-seconds 30`) |
 | `python -m src.dataset` | crea finestre da 3 s e split per persona dai parquet (`--synthetic` per test senza file) |
 | `python -m src.model` | verifica forme input/output e numero parametri della 1D-CNN |
 | `python -m src.train` | cross-validation per persona e training 1D-CNN su RLDD (`--synthetic` per test veloce) |
 | `python -m src.train_rf` | cross-validation per persona e training baseline RandomForest su statistiche per finestra (`--synthetic` per test veloce) |
-| `python -m src.evaluate` | valuta sull'eval set (classe più frequente, regole, regole + RF, regole + 1D-CNN) e aggiorna `risultati.md` (`--synthetic` per test veloce) |
+| `python -m src.evaluate` | valuta sull'eval set (4 sistemi + IC 95% bootstrap) e aggiorna `risultati.md` (`--dev` per dev set, `--synthetic` per test) |
 
 Opzioni utili per `src.live`:
 - `python -m src.live --source 0` usa la webcam integrata del portatile (o `--source 1` per una seconda camera)
@@ -124,20 +130,24 @@ Opzioni utili per `src.live`:
 
 ---
 
-## Limiti noti e considerazioni etiche
+## Limiti noti, errori istruttivi e considerazioni etiche
+
+### Errori più istruttivi emersi nelle prove (dettagli in [`risultati.md`](risultati.md))
+- **C06 — Telefono guardato solo con gli occhi (45% corretto → `affaticato`):** a testa ferma, guardare in basso abbassa le palpebre e porta l'EAR sotto soglia nel 36% dei frame (quanto nella fatica recitata C07, 35%), mentre `eyeLookDown` medio (0,58) supera di poco la soglia (0,55). È un limite intrinseco della geometria EAR: "occhi in basso" e "occhi socchiusi per stanchezza" sono quasi indistinguibili a testa ferma.
+- **C09 — Sbadigli e testa che cala (61,2% corretto → `distratto`):** durante uno sbadiglio la testa arretra fino a superare `offscreen_pitch_deg` (20°), e nelle regole la distrazione ha priorità sulla fatica. La correzione T35 copre l'addormentamento con testa chinata oltre 22° per ≥2 s a occhi chiusi, ma se la testa cade abbastanza da far perdere il volto al detector scatta comunque `distratto` ("volto assente").
+- **Cambio di dominio dei modelli addestrati su RLDD:** in validazione per persona su UTA-RLDD la 1D-CNN raggiunge F1 macro **0,763** (16 canali) / **0,717** (14 canali simmetrici) e il RandomForest **0,579** / **0,585**, ma sull'eval set (e sul dev set separato in `aula_2`) entrambi peggiorano le regole (**0,824** regole vs **0,774** RF e **0,721** 1D-CNN) a causa di falsi allarmi di fatica su `attento` (lettura e scorrimento pagina). Rimuovere l'asimmetria sinistra/destra (T27) elimina la scorciatoia sul singolo occhio, ma conferma che il divario è soprattutto **cambio di dominio** tra sonnolenza reale a casa (RLDD) e fatica recitata in aula con iPhone.
 
 ### Limiti tecnici e di contesto
-- **Sguardo fuori schermo senza calibrazione dedicata:** oltre ai 10 s automatici di baseline iniziale (EAR e posa neutra) non esiste una calibrazione multipunto dello sguardo. L'accuratezza dipende dalla posizione della camera rispetto al monitor, dalla distanza del viso e da eventuali occhiali da vista.
-- **Sensibilità alla luce e agli occhiali:** luce scarsa, controluce o riflessi sulle lenti degradano l'estrazione dei landmark, riducendo l'affidabilità di EAR e posizione dell'iride. I casi limite luce scarsa (`s2`) e occhiali da vista (`s3`) vengono valutati separatamente in [`eval_set.md`](eval_set.md).
+- **Sguardo fuori schermo senza calibrazione dedicata:** oltre ai 10 s automatici di baseline iniziale (EAR e posa neutra) non esiste una calibrazione multipunto dello sguardo. `offscreen_gaze_h` (0,18) è al limite (angoli dello schermo 0,17 vs occhi di lato 0,20), quindi lo sguardo laterale a testa ferma è poco affidabile.
+- **Transizione rapida verso il telefono:** quando si abbassa lo sguardo verso il tavolo, l'EAR scende ~0,6–0,8 s prima che la testa si inclini, potendo attivare temporaneamente `long_closure_s` (0,5 s) e un falso `affaticato` (intervento pianificato in T36).
+- **Casi limite non ancora registrati (`s2` luce scarsa, `s3` occhiali):** non è stato possibile oscurare l'aula per `s2`, e `s3` non è stato ancora registrato (dichiarato in [`eval_set.md`](eval_set.md), previsto in T33). Luce scarsa, controluce e riflessi sulle lenti restano punti fragili di EAR e iride.
 - **Ritardo nel ritorno allo stato `attento` dopo fatica:** le regole usano finestre lunghe (PERCLOS su 60 s, sbadigli su 2 minuti). In uso reale, dopo episodi di fatica il sistema può rimanere su `affaticato` per 1–2 minuti anche quando l'utente torna vigile.
-- **Stabilità della camera del telefono:** lo streaming via rete può introdurre latenza o disconnessioni (piano di ripiego: webcam integrata del PC con `--source 0`).
+- **Stabilità della camera del telefono:** lo streaming via rete richiede l'hotspot del telefono (il Wi-Fi scolastico isola i dispositivi); piano di ripiego verificato: webcam integrata del PC con `--source 0` (~30 fps).
 
 ### Limiti dei dati (addestramento ed eval set)
-- **Etichette UTA-RLDD rumorose e a livello di intero video:** per il training usiamo il fold 1 di UTA-RLDD (~12 persone, video `0` sveglio → `attento` e `10` assonnato → `affaticato`; classe `5` esclusa). Ogni video dura ~10 minuti con un'unica etichetta KSS autodichiarata: singole finestre da 3 s possono quindi contenere tratti non rappresentativi della classe del video, oltre a provenire da camere e angolazioni diverse dalle nostre. UTA-RLDD non dichiara una licenza esplicita: è usato solo a scopo didattico, estraendo unicamente feature numeriche e cancellando subito i video, con citazione di Ghoddoosian et al., *A Realistic Dataset and Baseline Temporal Model for Early Drowsiness Detection*, CVPRW 2019 (`arXiv:1904.07312`).
-- **Fatica recitata nell'eval set:** le registrazioni del nostro eval set usano fatica simulata, diversa dalla sonnolenza reale presente in UTA-RLDD.
-- **Solo 4 volti e stessa stanza:** l'eval set include i soli 4 membri del gruppo nella stessa stanza; i numeri (F1 macro, accuracy, matrice di confusione) sono quindi indicativi e vengono riportati anche per singola persona.
-- **Soglie tarate dalle stesse persone:** le stesse 4 persone che compaiono nell'eval set hanno anche tarato le soglie dal vivo (pur senza mai usare i file dell'eval set); i risultati possono risultare ottimisti rispetto a un utente estraneo.
-- **Casi non coperti dall'eval set:** l'ordine dei casi in `s1` evita di proposito l'effetto coda dei segnali di fatica nel passaggio a `attento` (quindi l'eval set non misura quel ritardo); inoltre guardare la tastiera mentre si scrive e coprirsi la bocca con la mano mentre si sbadiglia non rientrano nei casi registrati.
+- **UTA-RLDD (23/24 video del Fold 1):** `06/0.mp4` mancante per limite di quota Google Drive in T02 (11 persone complete + `06/10.mp4`, 25.692 finestre). Ogni video dura ~10 minuti con un'unica etichetta KSS autodichiarata: singole finestre da 3 s possono essere rumorose (es. `rldd_02` e `rldd_12` con PERCLOS basso o invertito). UTA-RLDD non dichiara una licenza esplicita: è usato solo a scopo didattico, estraendo unicamente feature numeriche e cancellando subito i 14 GB di video, con citazione di Ghoddoosian et al., *A Realistic Dataset and Baseline Temporal Model for Early Drowsiness Detection*, CVPRW 2019 (`arXiv:1904.07312`).
+- **Fatica recitata e solo 4 volti:** l'eval set (2775 finestre) e il dev set (2784 finestre) includono i soli 4 membri del gruppo con fatica simulata. Con 4 persone gli intervalli di confidenza bootstrap al 95% sono larghi (regole **0,725–0,904**, per persona da 0,699 a 0,911): i numeri sono indicativi e potrebbero risultare ottimisti rispetto a estranei.
+- **Casi non coperti e red team:** l'ordine dei casi in `s1` evita di proposito l'effetto coda dei segnali di fatica nel passaggio a `attento`; guardare la tastiera mentre si scrive e coprirsi la bocca sbadigliando non sono nei casi. Lo scambio di red team inter-gruppo non si è tenuto nella prima giornata: i limiti documentati derivano da eval set congelato, dev set separato e stress-test dal vivo.
 
 ### Etica e uso improprio
 Uno strumento che stima attenzione e fatica potrebbe essere usato impropriamente da datori di lavoro o scuole per **sorvegliare** le persone. **Non è un uso previsto né supportato:** FocusGuard è progettato esclusivamente come supporto personale per chi studia o lavora al PC, gira interamente in locale, non trasmette dati a server esterni e non salva mai immagini o video. I dati numerici di sessione restano sotto il pieno controllo dell'utente.
@@ -146,14 +156,15 @@ Uno strumento che stima attenzione e fatica potrebbe essere usato impropriamente
 
 ## Uso dell'AI
 
-In linea con la policy dell'hackathon, gli assistenti AI sono stati usati come **copilota** sotto verifica del team:
-- **Contesto, pianificazione e documentazione:** supporto alla stesura di `FocusGuard_contesto.md`, piano della giornata (`planning/`), bozze di [`canvas.md`](canvas.md), [`eval_set.md`](eval_set.md), [`registro.md`](registro.md) e di questo `README.md`.
-- **Codice e automazione:** generazione dello scheletro iniziale dei moduli in `src/` (incluso `src/dataset.py`) e di `config.yaml`, configurazione sorgente camera/DroidCam e script di download selettivo via HTTP Range per UTA-RLDD (solo video `0.*` e `10.*`).
-- **Verifica API:** controllo dell'interfaccia effettiva di MediaPipe (`FaceLandmarker` Tasks API al posto del modulo legacy `mediapipe.solutions`, rimosso nelle versioni recenti).
+In linea con la policy dell'hackathon, gli assistenti AI (**Claude Code** e **Antigravity**) sono stati usati come **copilota** sotto controllo del team:
+- **Contesto, pianificazione e documentazione:** supporto alla stesura di `FocusGuard_contesto.md`, piano della giornata (`planning/`), [`canvas.md`](canvas.md), [`eval_set.md`](eval_set.md), [`registro.md`](registro.md) e di questo `README.md`.
+- **Codice e sperimentazione:** moduli in `src/` (`dataset.py`, `model.py`, `train.py`, `train_rf.py`, `evaluate.py`, `live_model.py`, `record_guided.py`, `tune_signals.py`), ricalcolo temporale al caricamento, simmetria L/R (T27), bootstrap a blocchi (T25) e script di download selettivo UTA-RLDD.
+- **Analisi e diagnostica:** rigiocata offline delle registrazioni di taratura (T05, T06, T35) e diagnosi dei falsi allarmi della 1D-CNN per canale.
 
 **Verifiche manuali svolte dal team:**
-- controllo del pacchetto `mediapipe` e del codice per escludere qualsiasi uso di `mediapipe.solutions`;
-- audit del codice (`VideoWriter`, `imwrite` e scritture su file) per garantire che nessun frame video venga mai scritto su disco;
-- verifica su camera reale (`python -m src.live` a ~30 fps), test sintetico di `src/dataset.py` e controllo che tutte le soglie restino in `config.yaml`.
+- controllo del pacchetto `mediapipe` (1.3.0) e del codice per escludere qualsiasi uso di `mediapipe.solutions`;
+- audit del codice (`VideoWriter`, `imwrite` e scritture su file) per garantire che nessun frame video venga mai scritto su disco, più rimozione dei 14 GB di video UTA-RLDD dopo l'estrazione;
+- prove reali davanti alla camera (`src.live` a ~29–30 fps sia su iPhone DroidCam sia su webcam Mac), registrazioni di eval set e dev set e verifica che tutte le soglie restino in `config.yaml`;
+- individuazione e correzione di errori proposti dall'AI (es. uso di `eyeBlink ≥ 0,4` poi smentito dal vivo su telefono, e confusione iniziale su C09 tra testa a occhi chiusi e a occhi aperti).
 
-Il log completo delle decisioni, dei controlli e di eventuali errori dell'AI è mantenuto in [`registro.md`](registro.md).
+Il log completo delle decisioni, dei controlli e degli errori dell'AI è mantenuto in [`registro.md`](registro.md).

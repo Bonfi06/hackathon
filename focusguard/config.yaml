@@ -117,11 +117,9 @@ dataset:
     - roll
     - gaze_h
     - gaze_v
-    - bs_eyeBlinkLeft
-    - bs_eyeBlinkRight
+    - bs_eyeBlink                 # derived: mean of Left/Right (T27 symmetry, robust to mirrored cameras)
     - bs_jawOpen
-    - bs_eyeLookDownLeft
-    - bs_eyeLookDownRight
+    - bs_eyeLookDown              # derived: mean of Left/Right (T27 symmetry, robust to mirrored cameras)
     - eyes_closed
     - perclos                     # 60 s context the 3 s window alone would not see
     - blinks_per_min
@@ -148,6 +146,11 @@ rf:
   class_weight: balanced
   n_jobs: -1
   fatigue_threshold: 0.5              # P(affaticato) above this -> affaticato (used by evaluate.py)
+  seed: 0
+
+evaluate:                         # T25: uncertainty of the main number (src/evaluate.py)
+  bootstrap_n: 1000               # block bootstrap draws: persons with replacement, then their cases (runs)
+  ci: 0.95                        # percentile interval
   seed: 0
 
 labels:

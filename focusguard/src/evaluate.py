@@ -5,6 +5,9 @@ Protocol and metric are frozen in eval_set.md:
 - main number = F1 macro over the 3 classes on session s1, per person, then the mean over persons;
 - accuracy and confusion matrix next to it; per-case accuracy (C01-C13) from the order of the labeled runs;
 - limit cases (s2 low light, s3 glasses) reported apart, never in the main number.
+- latency (T26): seconds from the start of each case to the right stable state, when the class changes;
+- uncertainty (T25): block bootstrap over persons, then cases within each person and class; interval of the
+  main number and paired difference of each system against the rules (evaluate section of config.yaml).
 Systems, all evaluated at the end of each window, exactly as the live demo would compute them:
 1. most frequent class among the eval windows;
 2. rules: TemporalState + RuleClassifier replayed on the whole file from its start with the current config.yaml,
@@ -32,8 +35,8 @@ import pandas as pd
 from sklearn.metrics import confusion_matrix, f1_score
 
 from src.config import ROOT, load_config, resolve_path
-from src.dataset import (UNLABELED, WindowSet, add_derived_channels, build_windows, load_sessions, resample,
-                         synthetic_sessions)
+from src.dataset import (UNLABELED, WindowSet, _labeled_runs, add_derived_channels, build_windows, load_sessions,
+                         resample, synthetic_sessions)
 from src.features import feature_columns
 from src.rules import ATTENTIVE, DISTRACTED, FATIGUED, Hysteresis, RuleClassifier
 from src.temporal import TemporalState
@@ -102,8 +105,32 @@ def at_window_end(t: np.ndarray, state: np.ndarray, t_end: np.ndarray) -> np.nda
     return state[np.clip(np.searchsorted(t, t_end + 1e-9, side="right") - 1, 0, len(t) - 1)]
 
 
+def run_latencies(name: str, df: pd.DataFrame, t: np.ndarray, states: dict[str, np.ndarray]) -> list[dict[str, Any]]:
+    """T26: for each labeled run (case), seconds from its first frame (the on-screen cue) to the first frame whose
+    stable state equals the run's label; NaN if never reached. `changed` = the label differs from the previous run's."""
+    lab = df["label"].to_numpy(int)
+    runs = _labeled_runs(lab)
+    session = str(df["session_id"].iloc[0]) if "session_id" in df and len(df) else ""
+    order = CASE_ORDER.get(session, [])
+    rows, prev = [], None
+    for k in range(int(runs.max()) + 1 if len(runs) else 0):
+        idx = np.flatnonzero(runs == k)
+        if not len(idx):
+            continue
+        y = int(lab[idx[0]])
+        for sys_name, st in states.items():
+            hit = idx[st[idx] == y]
+            rows.append({"system": sys_name, "file": name, "session": session, "label": y,
+                         "case": order[k] if k < len(order) else f"tratto{k}",
+                         "changed": prev is not None and prev != y,
+                         "latency": float(t[hit[0]] - t[idx[0]]) if len(hit) else float("nan")})
+        prev = y
+    return rows
+
+
 def predict_all(sessions: list[tuple[str, pd.DataFrame]], ws: WindowSet, cfg: dict[str, Any],
-                predictor=None, rf_predictor=None) -> dict[str, np.ndarray]:
+                predictor=None, rf_predictor=None, latency: list | None = None) -> dict[str, np.ndarray]:
+    """Window-end predictions per system; if `latency` is a list, the per-case latencies (T26) are appended to it."""
     preds = {"rules": np.zeros(len(ws), int)}
     if rf_predictor is not None:
         preds["rules + RandomForest"] = np.zeros(len(ws), int)
@@ -115,15 +142,17 @@ def predict_all(sessions: list[tuple[str, pd.DataFrame]], ws: WindowSet, cfg: di
         if not m.any():
             continue
         t, raw, stable = replay_rules(df, cfg)
-        preds["rules"][m] = at_window_end(t, stable, ws.t_end[m])
+        states = {"rules": stable}
         if rf_predictor is not None:
             t_rf, p_rf = model_track(df, cfg, rf_predictor)
-            preds["rules + RandomForest"][m] = at_window_end(
-                t, combine(t, raw, t_rf, p_rf, cfg, threshold=rf_thr), ws.t_end[m]
-            )
+            states["rules + RandomForest"] = combine(t, raw, t_rf, p_rf, cfg, threshold=rf_thr)
         if predictor is not None:
             t_model, p_model = model_track(df, cfg, predictor)
-            preds["rules + 1D-CNN"][m] = at_window_end(t, combine(t, raw, t_model, p_model, cfg), ws.t_end[m])
+            states["rules + 1D-CNN"] = combine(t, raw, t_model, p_model, cfg)
+        for sys_name, st in states.items():
+            preds[sys_name][m] = at_window_end(t, st, ws.t_end[m])
+        if latency is not None:
+            latency += run_latencies(name, df, t, states)
     return preds
 
 
@@ -170,7 +199,8 @@ def md_table(header: list[str], rows: list[list[Any]]) -> str:
     return "\n".join(lines)
 
 
-def build_report(ws: WindowSet, preds: dict[str, np.ndarray], cfg: dict[str, Any], note: str) -> str:
+def build_report(ws: WindowSet, preds: dict[str, np.ndarray], cfg: dict[str, Any], note: str,
+                 latency: list[dict[str, Any]] | None = None) -> str:
     names = {int(k): v for k, v in cfg["labels"].items()}
     classes = sorted(names)
     cases = case_names(ws)
@@ -183,14 +213,39 @@ def build_report(ws: WindowSet, preds: dict[str, np.ndarray], cfg: dict[str, Any
     persons = sorted(set(ws.participant[main]))
     out = [note, ""]
 
-    # Main table
-    rows = []
+    # Main table, with the uncertainty (T25)
+    ec = cfg.get("evaluate", {})
+    n_boot, ci = int(ec.get("bootstrap_n", 1000)), float(ec.get("ci", 0.95))
+    boot = bootstrap_f1(ws, systems, main, persons, classes, n_boot, int(ec.get("seed", 0)))
+    lo_q, hi_q = (1 - ci) / 2, 1 - (1 - ci) / 2
+    rows, point = [], {}
     for sys_name, p in systems.items():
         per_person = [f1m(y[main & (ws.participant == q)], p[main & (ws.participant == q)], classes) for q in persons]
-        rows.append([sys_name, float(np.mean(per_person)), float((p[main] == y[main]).mean()),
-                     f1m(y[main], p[main], classes)])
+        point[sys_name] = float(np.mean(per_person))
+        lo, hi = np.quantile(boot[sys_name], [lo_q, hi_q])
+        rows.append([sys_name, point[sys_name], f"{lo:.3f}–{hi:.3f}", f"{min(per_person):.3f}–{max(per_person):.3f}",
+                     float((p[main] == y[main]).mean()), f1m(y[main], p[main], classes)])
     out += [f"## Numero principale (sessione `{MAIN_SESSION}`, {int(main.sum())} finestre, {len(persons)} persone)", "",
-            md_table(["Sistema", "F1 macro (media per persona)", "Accuracy", "F1 macro (tutte le finestre)"], rows), ""]
+            md_table(["Sistema", "F1 macro (media per persona)", f"IC {ci:.0%} (bootstrap)", "min–max per persona",
+                      "Accuracy", "F1 macro (tutte le finestre)"], rows), ""]
+
+    # Paired differences against the rules: same bootstrap draws, so the person/case effects cancel out
+    if "rules" in systems:
+        rows = []
+        for sys_name in systems:
+            if sys_name == "rules":
+                continue
+            d = boot[sys_name] - boot["rules"]
+            lo, hi = np.quantile(d, [lo_q, hi_q])
+            rows.append([sys_name, f"{point[sys_name] - point['rules']:+.3f}", f"{lo:+.3f} / {hi:+.3f}",
+                         f"{float((d > 0).mean()):.0%}"])
+        out += ["## Differenza rispetto alle regole (bootstrap appaiato)", "",
+                f"{n_boot} ricampionamenti a blocchi: le persone con reinserimento, poi i casi di ogni persona, classe per classe "
+                "(le finestre di un caso restano insieme perché si sovrappongono). Con solo "
+                f"{len(persons)} persone l'intervallo è indicativo. Se l'intervallo della differenza contiene lo 0, "
+                "la differenza non è dimostrata.", "",
+                md_table(["Sistema", "Differenza F1 (sistema − regole)", f"IC {ci:.0%}",
+                          "Ricampionamenti in cui batte le regole"], rows), ""]
 
     # Per person
     rows = [[q, int((main & (ws.participant == q)).sum())] +
@@ -216,6 +271,8 @@ def build_report(ws: WindowSet, preds: dict[str, np.ndarray], cfg: dict[str, Any
         return rows
     out += ["## Per caso (sessione `s1`, % di finestre corrette)", "",
             md_table(["Caso", "Atteso", "Finestre"] + list(systems), case_rows(main)), ""]
+    if latency:
+        out += latency_section(latency, names, cfg)
     limits = ~main
     out += ["## Casi limite (`s2` luce scarsa, `s3` occhiali): a parte, non entrano nel numero principale", ""]
     out += [md_table(["Caso", "Atteso", "Finestre"] + list(systems), case_rows(limits)) if limits.any()
@@ -234,6 +291,82 @@ def build_report(ws: WindowSet, preds: dict[str, np.ndarray], cfg: dict[str, Any
                 f"{float((p[m] == y[m]).mean()):.0%} di finestre corrette, l'errore più frequente è `{pred_txt}`. "
                 f"La spiegazione va scritta a mano sotto, fuori dai marcatori.", ""]
     return "\n".join(out)
+
+
+def f1_from_cm(cm: np.ndarray) -> np.ndarray:
+    """F1 macro from confusion matrices (..., C, C), rows = true; a class never true nor predicted counts 0 (as f1m)."""
+    tp = np.diagonal(cm, axis1=-2, axis2=-1).astype(float)
+    den = 2 * tp + (cm.sum(-2) - tp) + (cm.sum(-1) - tp)
+    return np.where(den > 0, 2 * tp / np.maximum(den, 1), 0.0).mean(-1)
+
+
+def bootstrap_f1(ws: WindowSet, systems: dict[str, np.ndarray], main: np.ndarray, persons: list[str],
+                 classes: list[int], n: int, seed: int) -> dict[str, np.ndarray]:
+    """Block bootstrap of the main number (mean over persons of the F1 macro), the same draws for every system.
+
+    Each draw takes len(persons) persons with replacement, then for each drawn person their labeled runs (cases) with
+    replacement, separately for each true class, so every draw keeps the protocol's number of cases per class (a draw
+    without a whole class would make the F1 macro collapse). Windows of one run stay together: they overlap (hop
+    0.5 s, 3 s long), so resampling single windows would give a falsely narrow interval. Returns {system: (n,) array}.
+    """
+    names, c = list(systems), len(classes)
+    y_idx = np.searchsorted(classes, ws.y)
+    per_person, strata = [], []                         # (systems, runs, C, C) confusion matrices per run
+    for q in persons:
+        m = main & (ws.participant == q)
+        runs = pd.factorize(pd.Series(ws.session[m]).astype(str) + "#" + pd.Series(ws.segment[m]).astype(str))[0]
+        cm = np.zeros((len(names), runs.max() + 1, c, c))
+        for s, name in enumerate(names):
+            p_idx = np.searchsorted(classes, systems[name][m])
+            np.add.at(cm[s], (runs, y_idx[m], p_idx), 1)
+        per_person.append(cm)
+        run_class = cm[0].sum(-1).argmax(-1)            # true class of each run (one label per run)
+        strata.append([np.flatnonzero(run_class == k) for k in range(c) if (run_class == k).any()])
+    rng = np.random.default_rng(seed)
+    out = np.zeros((len(names), n))
+    for b in range(n):
+        f1s = []
+        for k in rng.integers(0, len(persons), len(persons)):
+            cm = per_person[k]
+            drawn = np.concatenate([g[rng.integers(0, len(g), len(g))] for g in strata[k]])
+            counts = np.bincount(drawn, minlength=cm.shape[1])
+            f1s.append(f1_from_cm(np.tensordot(counts, cm, axes=(0, 1))))
+        out[:, b] = np.mean(f1s, axis=0)
+    return {name: out[s] for s, name in enumerate(names)}
+
+
+def latency_section(latency: list[dict[str, Any]], names: dict[int, str], cfg: dict[str, Any]) -> list[str]:
+    """T26: median seconds from the start of a case to the right stable state, only for cases whose class differs
+    from the previous case (otherwise the state is already right and the latency is 0 by construction)."""
+    df = pd.DataFrame(latency)
+    df = df[(df["session"] == MAIN_SESSION) & df["changed"]]
+    if df.empty:
+        return []
+    systems = list(dict.fromkeys(df["system"]))
+
+    def cell(d: pd.DataFrame) -> str:
+        if d.empty:
+            return "-"
+        never = int(d["latency"].isna().sum())
+        med = d["latency"].median()
+        if np.isnan(med):
+            return f"mai ({never}/{len(d)})"
+        return f"{med:.1f} s" + (f" (mai {never}/{len(d)})" if never else f" ({len(d)})")
+
+    by_class = [[sys_name] + [cell(df[(df["system"] == sys_name) & (df["label"] == c)]) for c in sorted(names)]
+                for sys_name in systems]
+    by_case = []
+    for case in sorted(set(df["case"])):
+        d = df[df["case"] == case]
+        by_case.append([case, names[int(d["label"].iloc[0])]] +
+                       [cell(d[d["system"] == sys_name]) for sys_name in systems])
+    hyst = cfg["rules"]["hysteresis_s"]
+    return ["## Latenza (T26): secondi dall'inizio del caso allo stato giusto", "",
+            "Mediana dei secondi tra il bip che apre il caso e il primo frame in cui lo stato stabile è quello atteso, "
+            "solo per i casi la cui classe è diversa da quella del caso prima (tra parentesi quanti; \"mai\" = stato "
+            f"mai raggiunto nel caso). Comprende il tempo di reazione di chi recita e l'isteresi di {hyst} s.", "",
+            md_table(["Sistema"] + [names[c] for c in sorted(names)], by_class), "",
+            md_table(["Caso", "Atteso"] + systems, by_case), ""]
 
 
 def rows_f1(p, y, main, ws, persons, classes) -> float:
@@ -305,7 +438,8 @@ def main() -> None:
         print(f"(no RandomForest model at {rf_ckpt}: skipping rules + RandomForest)")
 
     t0 = time.time()
-    preds = predict_all(sessions, ws, cfg, predictor=predictor, rf_predictor=rf_predictor)
+    latency: list[dict[str, Any]] = []
+    preds = predict_all(sessions, ws, cfg, predictor=predictor, rf_predictor=rf_predictor, latency=latency)
     models_used = []
     if rf_predictor:
         models_used.append(f"RF `{rf_ckpt.name}`")
@@ -318,7 +452,7 @@ def main() -> None:
     warns = protocol_warnings(sessions, ws, cfg)
     if warns:
         note += "\n\n**Attenzione, registrazioni diverse dal protocollo:**\n" + "\n".join(f"- {w}" for w in warns)
-    report = build_report(ws, preds, cfg, note)
+    report = build_report(ws, preds, cfg, note, latency)
     if args.synthetic or args.dev:
         print(report)
     else:
