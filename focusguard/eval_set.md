@@ -131,10 +131,10 @@ I risultati per finestra dell'eval set li abbiamo già visti al checkpoint 3: ta
 
 | File | Persona | Luogo | Data | Occhiali | Esito |
 | --- | --- | --- | --- | --- | --- |
-| `p01_s1` | p01 |  |  | sì |  |
-| `p02_s1` | p02 |  |  | no |  |
-| `p03_s1` | p03 |  |  | sì |  |
-| `p04_s1` | p04 |  |  | no |  |
+| `p01_s1` | p01 | da indicare (non l'aula dell'eval set) | 2026-12-11 | sì | 18/18 tratti, 507 s a 30 fps, nessun avviso, 696 finestre |
+| `p02_s1` | p02 | da indicare (non l'aula dell'eval set) | 2026-12-11 | no | 18/18 tratti, 507 s a 30 fps, nessun avviso, 696 finestre |
+| `p03_s1` | p03 | da indicare (non l'aula dell'eval set) | 2026-12-11 | sì | 18/18 tratti, 507 s a 30 fps, nessun avviso, 696 finestre |
+| `p04_s1` | p04 | da indicare (non l'aula dell'eval set) | 2026-12-11 | no | 18/18 tratti, 507 s a 30 fps, nessun avviso, 696 finestre |
 
 ## Limiti dell'eval set (da riportare nel README)
 
