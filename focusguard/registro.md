@@ -46,7 +46,7 @@ Policy del docente: l'assistente è un copilota. Qui scriviamo per cosa l'abbiam
 | Gruppo | Assistente AI | Codice di partenza, piano della giornata e un prompt per ogni task | `src/`, `config.yaml`, `planning/` |
 | P4 | Claude Code | Confrontare il piano con le regole dell'hackathon (slide e dossier); controllare su PyPI l'API di MediaPipe; scrivere la bozza di questo registro | analisi in chat, `registro.md` |
 | AndreaPighi | Claude Code | Bozza del protocollo e dei casi dell'eval set (T07), da rileggere e approvare nel gruppo | `eval_set.md` |
-|  |  |  |  |
+| Pietro (P4) | Antigravity | Download selettivo via HTTP Range dei video `0.*` e `10.*` del Fold 1 UTA-RLDD (T02); completamento `README.md` (uso, ambito, limiti, uso dell'AI, T13) | `data/rldd_videos/` (gitignored), `README.md` |
 |  |  |  |  |
 
 ### Cosa abbiamo controllato noi, e come
