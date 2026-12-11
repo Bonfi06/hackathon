@@ -21,7 +21,7 @@ Il consenso si chiede a voce prima di registrare e si segna qui. Chi lo ritira f
 | p01 | sì | sì, anche in `s1` | ✅ 18/18 tratti | non registrabile in aula | — (già con occhiali in `s1`) | `s1` registrata con gli occhiali da vista, che p01 porta sempre |
 | p02 | sì | no | ✅ 18/18 tratti | non registrabile in aula | — (non porta occhiali) |  |
 | p03 | sì | sì, anche in `s1` | ✅ 18/18 tratti | non registrabile in aula | — (già con occhiali in `s1`) | `s1` registrata con gli occhiali da vista, che p03 porta sempre |
-| p04 | sì | no | ✅ 18/18 tratti | non registrabile in aula | — (non porta occhiali) |  |
+| p04 | sì | no (ne ha un paio, di solito non li porta) | ✅ 18/18 tratti | non registrata (decisione del gruppo, T33) | ✅ 2/2 tratti (T33, 11/12) | `s3` con i propri occhiali da vista, stessa camera (iPhone + DroidCam); 79 s, volto 100%, nessun buco oltre 1 s |
 
 ## Allestimento (uguale per tutti)
 
@@ -87,13 +87,14 @@ Calibrazione di 10 s con la luce normale; nella prima pausa si spegne la luce; p
 
 **In aula (G1) non si può spegnere la luce**: `s2` non è stata registrata. C10 e C11 restano fuori dall'eval set e il comportamento con poca luce **non è misurato**: va scritto tra i limiti nel README. Un primo tentativo interrotto dopo 28 s è in `data/recordings_scartate/`.
 La calibrazione con la luce normale simula la luce che cala durante una sessione vera.
+**T33 (11/12): `s2` non si registra.** Decisione del gruppo: in aula non si riesce a spegnere la luce e la demo si farà comunque con la luce accesa. Il limite resta scritto nel README.
 
 ### Sessione `s3`, occhiali (circa 1,5 minuti)
 
 `python -m src.record_guided --participant p0X --session s3 --source http://172.20.10.1:4747/video`
 
 Calibrazione di 10 s **con gli occhiali già indossati** (come farebbe chi li porta sempre), poi C12 → C13. La finestra si chiude da sola.
-La registra chi porta occhiali da vista. **In G1 non è stata registrata**: p01 e p03 portano sempre gli occhiali e li avevano già in `s1`, quindi metà del numero principale è misurata su persone con occhiali, mentre p02 e p04 non li portano. Il confronto con e senza occhiali sulla stessa persona (C12, C13) non è misurato. Se nel gruppo non li porta nessuno, si usano occhiali da vista o da lettura prestati. Se non ce ne sono, C12 e C13 si segnano "non registrati" e il limite va scritto nel README. Gli occhiali da sole sono fuori ambito (vedi il canvas).
+La registra chi porta occhiali da vista. **Registrata in T33 (11/12) da p04** con i propri occhiali da vista, che di solito non porta: è l'unico confronto con e senza occhiali sulla stessa persona (`p04_s1` senza, `p04_s3` con). In G1 non era stata registrata: p01 e p03 portano sempre gli occhiali e li avevano già in `s1`, quindi metà del numero principale è misurata su persone con occhiali, mentre p02 e p04 non li portano. Fino a T33 il confronto con e senza occhiali sulla stessa persona (C12, C13) non era misurato. Se nel gruppo non li porta nessuno, si usano occhiali da vista o da lettura prestati. Se non ce ne sono, C12 e C13 si segnano "non registrati" e il limite va scritto nel README. Gli occhiali da sole sono fuori ambito (vedi il canvas).
 
 ### Controlli subito dopo ogni registrazione (T12)
 
