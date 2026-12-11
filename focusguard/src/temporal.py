@@ -129,7 +129,13 @@ class TemporalState:
             self._last_face_t = t
         face_absent_s = t - (self._last_face_t if self._last_face_t is not None else self._start_t)
 
-        eyes_closed = face and not _isnan(f["ear"]) and f["ear"] < self.ear_closed
+        low_ear = face and not _isnan(f["ear"]) and f["ear"] < self.ear_closed
+        # Looking down at a phone/desk lowers the eyelid: EAR and the eyeBlink blendshape look like closed eyes
+        # (T05 measurements). Head pitched down = looking down (off-screen), not closed eyes.
+        pitch_down = (face and not _isnan(f["pitch"])
+                      and tc["pitch_down_sign"] * (f["pitch"] - self.pitch0) > tc["closed_pitch_down_deg"])
+        looking_down = low_ear and pitch_down
+        eyes_closed = low_ear and not pitch_down
         # Blinks and prolonged closures
         if eyes_closed:
             self._closed_frames += 1
@@ -151,7 +157,7 @@ class TemporalState:
             self.perclos_win.add(t, 1.0 if eyes_closed else 0.0)
         self.perclos_win.prune(t)
 
-        off = self.is_off_screen(f, eyes_closed)
+        off = looking_down or self.is_off_screen(f, eyes_closed)
         self.offscreen_win.add(t, 1.0 if off else 0.0)
 
         # Yawns: MAR above threshold for yawn_min_s, counted once per episode
