@@ -53,6 +53,7 @@ Policy del docente: l'assistente è un copilota. Qui scriviamo per cosa l'abbiam
 | AndreaPighi | Claude Code | `src/model.py`, `src/train.py` e sezione `model` di config.yaml (T11); verificato con `--synthetic`, controllo con etichette casuali e misura dei tempi | `src/model.py`, `src/train.py`, `config.yaml` |
 | AndreaPighi | Claude Code | `src/evaluate.py` (T15); verificato con `--synthetic`, con e senza modello, e sul mantenimento del testo di `risultati.md` | `src/evaluate.py` |
 | Pietro (P4) | Antigravity | Download selettivo via HTTP Range dei video `0.*` e `10.*` del Fold 1 UTA-RLDD (T02); completamento `README.md` e checklist red team `planning/redteam_checklist.md` (T13) | `data/rldd_videos/` (gitignored), `README.md`, `planning/redteam_checklist.md` |
+| Pietro (P4) | Antigravity | Baseline RandomForest su statistiche per finestra (`mean/std/min/max`) in `src/train_rf.py`, sezione `rf:` in `config.yaml` e riga `rules + RandomForest` in `src/evaluate.py`; verificato end-to-end con `--synthetic` (T17) | `src/train_rf.py`, `src/evaluate.py`, `config.yaml`, `README.md` |
 |  |  |  |  |
 
 ### Cosa abbiamo controllato noi, e come

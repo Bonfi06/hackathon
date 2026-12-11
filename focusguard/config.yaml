@@ -134,6 +134,16 @@ model:
   fatigue_threshold: 0.5              # P(affaticato) above this -> affaticato (used by evaluate.py and live)
   seed: 0
 
+rf:
+  checkpoint: models/fatigue_rf.joblib  # RandomForest + channels + normalization (src/train_rf.py)
+  n_estimators: 200
+  max_depth: 12
+  min_samples_leaf: 5
+  class_weight: balanced
+  n_jobs: -1
+  fatigue_threshold: 0.5              # P(affaticato) above this -> affaticato (used by evaluate.py)
+  seed: 0
+
 labels:
   0: attento
   1: distratto
