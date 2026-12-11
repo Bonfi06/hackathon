@@ -26,8 +26,7 @@ from torch import nn
 from torch.utils.data import DataLoader, TensorDataset
 
 from src.config import load_config
-from src.dataset import (Normalizer, WindowSet, build_windows, load_windows, person_folds, synthetic_sessions,
-                         to_fatigue_binary)
+from src.dataset import Normalizer, WindowSet, load_training_windows, person_folds
 from src.model import FatigueCNN, FatiguePredictor, model_kwargs, save_checkpoint
 
 
@@ -124,8 +123,10 @@ def cross_validate(ws: WindowSet, y: np.ndarray, cfg: dict[str, Any], device: st
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Train the attento/affaticato 1D-CNN on RLDD")
+    parser = argparse.ArgumentParser(description="Train the attento/affaticato 1D-CNN on RLDD (optionally + dev set)")
     parser.add_argument("--synthetic", action="store_true", help="fake data, temp checkpoint (smoke test)")
+    parser.add_argument("--with-dev", action="store_true",
+                        help="add attento/affaticato windows from dataset.dev_dir and save leave-one-person-out models (T31)")
     parser.add_argument("--folds", type=int, help="override dataset.n_splits (0 = skip cross-validation)")
     args = parser.parse_args()
     cfg = load_config()
@@ -133,16 +134,17 @@ def main() -> None:
     device = "cuda" if torch.cuda.is_available() else "cpu"
     t_start = time.time()
 
-    ws = build_windows(synthetic_sessions(cfg)["rldd"], cfg) if args.synthetic else load_windows("rldd", cfg)
-    yb = to_fatigue_binary(ws.y)
-    keep = np.flatnonzero(yb >= 0)
-    ws, y = ws.subset(keep), yb[keep]
+    ws, y, dev_persons = load_training_windows(cfg, with_dev=args.with_dev, synthetic=args.synthetic)
     if len(ws) == 0:
         print(f"no training windows in {dc['rldd_dir']}: run `python -m src.extract_rldd` first (or --synthetic)")
         return
+    if args.with_dev and not dev_persons:
+        print(f"no dev windows found in {dc['dev_dir']}: cannot run --with-dev without T24 dev set")
+        return
     persons = sorted(set(ws.participant))
-    print(f"device={device}  windows={ws.X.shape}  attento={int((y == 0).sum())} affaticato={int((y == 1).sum())}  "
-          f"persons={len(persons)}")
+    source_desc = "synthetic" if args.synthetic else (f"{dc['rldd_dir']}+{dc['dev_dir']}" if args.with_dev else dc["rldd_dir"])
+    print(f"device={device}  source={source_desc}  windows={ws.X.shape}  "
+          f"attento={int((y == 0).sum())} affaticato={int((y == 1).sum())}  persons={len(persons)}")
 
     n_splits = dc["n_splits"] if args.folds is None else args.folds
     cv = []
@@ -153,13 +155,31 @@ def main() -> None:
         print(f"   mean F1 macro {np.mean(f1s):.3f} +/- {np.std(f1s):.3f}  "
               f"(most frequent class {np.mean([r['baseline_f1'] for r in cv]):.3f})")
     final_epochs = int(np.median([r["best_epoch"] for r in cv])) if cv else max(1, int(mc["max_epochs"]) // 2)
+    kwargs = model_kwargs(cfg, ws.X.shape[-1])
 
-    print(f"\n== final model on all {len(persons)} persons, {final_epochs} epochs")
+    if args.with_dev:
+        pattern = mc["lopo_checkpoint_pattern"]
+        print(f"\n== leave-one-person-out models ({len(dev_persons)} dev persons, {final_epochs} epochs each)")
+        for p_excl in dev_persons:
+            keep = np.flatnonzero(ws.participant != p_excl)
+            ws_sub, y_sub = ws.subset(keep), y[keep]
+            norm_sub = Normalizer.fit(ws_sub)
+            model_sub, _, _ = fit(norm_sub.transform(ws_sub.X, ws_sub.channels), y_sub, cfg, device, epochs=final_epochs)
+            sub_persons = sorted(set(ws_sub.participant))
+            extra_sub = {"final_epochs": final_epochs, "n_windows": int(len(ws_sub)), "persons": sub_persons,
+                         "excluded_person": p_excl, "dataset_cfg": dc, "trained_on": f"{source_desc} without {p_excl}"}
+            out_p = (Path(tempfile.gettempdir()) / f"fatigue_cnn_without_{p_excl}_synthetic.pt" if args.synthetic
+                     else pattern.format(participant=p_excl))
+            saved = save_checkpoint(out_p, model_sub, kwargs, norm_sub, extra_sub)
+            reloaded = FatiguePredictor(saved, device="cpu")
+            pr = reloaded.predict_proba(ws_sub.X[:128], ws_sub.channels)
+            print(f"   without {p_excl}: {len(ws_sub)} windows -> {saved}  (P in [{pr.min():.2f}, {pr.max():.2f}])")
+
+    print(f"\n== final {'live-demo ' if args.with_dev else ''}model on all {len(persons)} persons, {final_epochs} epochs")
     norm = Normalizer.fit(ws)
     model, _, _ = fit(norm.transform(ws.X, ws.channels), y, cfg, device, epochs=final_epochs)
     extra = {"final_epochs": final_epochs, "cv": cv, "n_windows": int(len(ws)), "persons": persons,
-             "dataset_cfg": dc, "trained_on": "synthetic" if args.synthetic else dc["rldd_dir"]}
-    kwargs = model_kwargs(cfg, ws.X.shape[-1])
+             "dataset_cfg": dc, "trained_on": source_desc, "live_only": bool(args.with_dev)}
     if args.synthetic:
         path = save_checkpoint(Path(tempfile.gettempdir()) / "fatigue_cnn_synthetic.pt", model, kwargs, norm, extra)
     else:

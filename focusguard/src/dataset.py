@@ -213,9 +213,36 @@ def build_windows(sessions: list[tuple[str, pd.DataFrame]], cfg: dict[str, Any])
 
 
 def load_windows(kind: str, cfg: dict[str, Any]) -> WindowSet:
-    """kind = "rldd" (training) or "recordings" (eval set)."""
-    key = {"rldd": "rldd_dir", "recordings": "recordings_dir"}[kind]
+    """kind = "rldd" (training), "dev" (dev set, T24), or "recordings" (eval set)."""
+    key = {"rldd": "rldd_dir", "dev": "dev_dir", "recordings": "recordings_dir"}[kind]
     return build_windows(load_sessions(cfg["dataset"][key], cfg), cfg)
+
+
+def load_training_windows(cfg: dict[str, Any], with_dev: bool = False,
+                          synthetic: bool = False) -> tuple[WindowSet, np.ndarray, list[str]]:
+    """Binary (attento=0 / affaticato=1) training windows from RLDD, optionally plus dataset.dev_dir (T31).
+
+    Never reads dataset.recordings_dir (the frozen eval set). Returns (WindowSet, binary_y, dev_participants).
+    """
+    fake = synthetic_sessions(cfg) if synthetic else None
+    rldd = build_windows(fake["rldd"], cfg) if fake is not None else load_windows("rldd", cfg)
+    parts = [rldd]
+    dev_persons: list[str] = []
+    if with_dev:
+        dev = build_windows(fake["recordings"], cfg) if fake is not None else load_windows("dev", cfg)
+        yb_dev = to_fatigue_binary(dev.y)
+        dev = dev.subset(np.flatnonzero(yb_dev >= 0))
+        if len(dev):
+            overlap = set(rldd.participant) & set(dev.participant)
+            if overlap:
+                raise ValueError(f"RLDD and dev participant IDs overlap: {sorted(overlap)}")
+            dev_persons = sorted(set(str(p) for p in dev.participant))
+            parts.append(dev)
+    win = int(round(cfg["dataset"]["window_s"] * cfg["dataset"]["fps"]))
+    ws = concat(parts, list(cfg["dataset"]["channels"]), win)
+    yb = to_fatigue_binary(ws.y)
+    keep = np.flatnonzero(yb >= 0)
+    return ws.subset(keep), yb[keep], dev_persons
 
 
 def to_fatigue_binary(y: np.ndarray) -> np.ndarray:

@@ -127,7 +127,8 @@ dataset:
     - blinks_per_min
 
 model:
-  checkpoint: models/fatigue_cnn.pt   # weights + channels + normalization (src/train.py)
+  checkpoint: models/fatigue_cnn.pt   # weights + channels + normalization (src/train.py; live demo model when --with-dev)
+  lopo_checkpoint_pattern: models/fatigue_cnn_without_{participant}.pt  # T31: RLDD + dev without {participant} (eval/dev LOPO)
   hidden: [32, 64, 64]                # Conv1d channels, one block each (Conv1d + BatchNorm + ReLU)
   kernel_size: 5                      # 5 steps = 0.33 s at 15 fps
   dropout: 0.3
@@ -142,6 +143,7 @@ model:
 
 rf:
   checkpoint: models/fatigue_rf.joblib  # RandomForest + channels + normalization (src/train_rf.py)
+  lopo_checkpoint_pattern: models/fatigue_rf_without_{participant}.joblib  # T31: RLDD + dev without {participant} (eval/dev LOPO)
   n_estimators: 200
   max_depth: 12
   min_samples_leaf: 5

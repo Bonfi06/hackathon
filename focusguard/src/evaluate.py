@@ -129,27 +129,34 @@ def run_latencies(name: str, df: pd.DataFrame, t: np.ndarray, states: dict[str, 
     return rows
 
 
+def _pick_predictor(pred_or_map, participant: str):
+    """Return the predictor for this participant (supports both a single predictor and a LOPO dict)."""
+    return pred_or_map[participant] if isinstance(pred_or_map, dict) else pred_or_map
+
+
 def predict_all(sessions: list[tuple[str, pd.DataFrame]], ws: WindowSet, cfg: dict[str, Any],
-                predictor=None, rf_predictor=None, latency: list | None = None) -> dict[str, np.ndarray]:
+                predictor=None, rf_predictor=None, latency: list | None = None,
+                cnn_name: str = "rules + 1D-CNN", rf_name: str = "rules + RandomForest") -> dict[str, np.ndarray]:
     """Window-end predictions per system; if `latency` is a list, the per-case latencies (T26) are appended to it."""
     preds = {"rules": np.zeros(len(ws), int)}
     if rf_predictor is not None:
-        preds["rules + RandomForest"] = np.zeros(len(ws), int)
+        preds[rf_name] = np.zeros(len(ws), int)
     if predictor is not None:
-        preds["rules + 1D-CNN"] = np.zeros(len(ws), int)
+        preds[cnn_name] = np.zeros(len(ws), int)
     rf_thr = float(cfg.get("rf", {}).get("fatigue_threshold", cfg["model"]["fatigue_threshold"]))
     for name, df in sessions:
         m = ws.source == name
         if not m.any():
             continue
+        pid = str(df["participant_id"].iloc[0])
         t, raw, stable = replay_rules(df, cfg)
         states = {"rules": stable}
         if rf_predictor is not None:
-            t_rf, p_rf = model_track(df, cfg, rf_predictor)
-            states["rules + RandomForest"] = combine(t, raw, t_rf, p_rf, cfg, threshold=rf_thr)
+            t_rf, p_rf = model_track(df, cfg, _pick_predictor(rf_predictor, pid))
+            states[rf_name] = combine(t, raw, t_rf, p_rf, cfg, threshold=rf_thr)
         if predictor is not None:
-            t_model, p_model = model_track(df, cfg, predictor)
-            states["rules + 1D-CNN"] = combine(t, raw, t_model, p_model, cfg)
+            t_model, p_model = model_track(df, cfg, _pick_predictor(predictor, pid))
+            states[cnn_name] = combine(t, raw, t_model, p_model, cfg)
         for sys_name, st in states.items():
             preds[sys_name][m] = at_window_end(t, st, ws.t_end[m])
         if latency is not None:
@@ -401,11 +408,38 @@ def git_head() -> str:
         return "?"
 
 
+def load_eval_predictor(participants: list[str], cfg: dict[str, Any], cli_ckpt: str | None,
+                        section: str, label: str, base_name: str, loader, use_lopo: bool = True):
+    """Load per-person LOPO checkpoints (T31) when all exist, else the single checkpoint.
+
+    Guards against accidentally evaluating a live-only checkpoint trained on all dev persons.
+    Returns (predictor_or_dict, system_name, note_fragment).
+    """
+    sec = cfg.get(section, {})
+    pattern = sec.get("lopo_checkpoint_pattern")
+    if use_lopo and cli_ckpt is None and pattern and participants:
+        paths = {p: resolve_path(pattern.format(participant=p)) for p in participants}
+        if all(path.exists() for path in paths.values()):
+            preds = {p: loader(path) for p, path in paths.items()}
+            return preds, f"{base_name} (RLDD + dev)", f"{label} LOPO `{Path(pattern).name}`"
+
+    ckpt = resolve_path(cli_ckpt or sec.get("checkpoint", ""))
+    if not ckpt.exists():
+        print(f"(no {label} model at {ckpt}: skipping {base_name})")
+        return None, base_name, None
+    pred = loader(ckpt)
+    if pred.info.get("live_only") and cli_ckpt is None:
+        print(f"(skipping {label} at {ckpt}: marked live_only=True; need LOPO checkpoints {pattern} for honest eval)")
+        return None, base_name, None
+    return pred, base_name, f"{label} `{ckpt.name}`"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Evaluate baseline, rules, rules + RF and rules + 1D-CNN on the eval set")
     parser.add_argument("--synthetic", action="store_true", help="fake recordings; prints the report, writes nothing")
     parser.add_argument("--checkpoint", help="override model.checkpoint (1D-CNN)")
     parser.add_argument("--rf-checkpoint", help="override rf.checkpoint (RandomForest)")
+    parser.add_argument("--no-lopo", action="store_true", help="ignore lopo_checkpoint_pattern and use single checkpoints")
     parser.add_argument("--dev", action="store_true",
                         help="dev set (dataset.dev_dir): prints the report, never touches risultati.md")
     parser.add_argument("--out", default="risultati.md")
@@ -423,32 +457,28 @@ def main() -> None:
         return
     ws = build_windows(sessions, cfg)
     ws = ws.subset(np.flatnonzero(ws.y != UNLABELED))
+    participants = sorted(set(str(p) for p in ws.participant))
 
-    ckpt = resolve_path(args.checkpoint or cfg["model"]["checkpoint"])
-    predictor = None
-    if ckpt.exists():
+    def _load_cnn(p):
         from src.model import FatiguePredictor
-        predictor = FatiguePredictor(ckpt)
-    else:
-        print(f"(no 1D-CNN model at {ckpt}: skipping rules + 1D-CNN)")
+        return FatiguePredictor(p)
 
-    rf_ckpt_cfg = cfg.get("rf", {}).get("checkpoint", "models/fatigue_rf.joblib")
-    rf_ckpt = resolve_path(args.rf_checkpoint or rf_ckpt_cfg)
-    rf_predictor = None
-    if rf_ckpt.exists():
+    def _load_rf(p):
         from src.train_rf import RandomForestFatiguePredictor
-        rf_predictor = RandomForestFatiguePredictor(rf_ckpt)
-    else:
-        print(f"(no RandomForest model at {rf_ckpt}: skipping rules + RandomForest)")
+        return RandomForestFatiguePredictor(p)
+
+    use_lopo = not args.no_lopo and not args.synthetic
+    predictor, cnn_name, cnn_note = load_eval_predictor(
+        participants, cfg, args.checkpoint, "model", "1D-CNN", "rules + 1D-CNN", _load_cnn, use_lopo=use_lopo)
+    rf_predictor, rf_name, rf_note = load_eval_predictor(
+        participants, cfg, args.rf_checkpoint, "rf", "RF", "rules + RandomForest",
+        _load_rf, use_lopo=use_lopo)
 
     t0 = time.time()
     latency: list[dict[str, Any]] = []
-    preds = predict_all(sessions, ws, cfg, predictor=predictor, rf_predictor=rf_predictor, latency=latency)
-    models_used = []
-    if rf_predictor:
-        models_used.append(f"RF `{rf_ckpt.name}`")
-    if predictor:
-        models_used.append(f"1D-CNN `{ckpt.name}`")
+    preds = predict_all(sessions, ws, cfg, predictor=predictor, rf_predictor=rf_predictor,
+                        latency=latency, cnn_name=cnn_name, rf_name=rf_name)
+    models_used = [m for m in (rf_note, cnn_note) if m]
     models_txt = ", ".join(models_used) if models_used else "nessuno"
     note = (("**DEV SET** (`" + str(data_dir) + "`), non è il numero dell'eval set. " if args.dev else "") +
             f"Generato da `python -m src.evaluate` il {time.strftime('%Y-%m-%d %H:%M')}, commit `{git_head()}`, "

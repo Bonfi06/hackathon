@@ -22,8 +22,7 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import f1_score
 
 from src.config import load_config, resolve_path
-from src.dataset import (Normalizer, WindowSet, build_windows, load_windows, person_folds, synthetic_sessions,
-                         to_fatigue_binary)
+from src.dataset import Normalizer, WindowSet, load_training_windows, person_folds
 
 MODEL_CLASSES = {0: "attento", 1: "affaticato"}
 STAT_NAMES = ("mean", "std", "min", "max")
@@ -136,23 +135,26 @@ def cross_validate(ws: WindowSet, y: np.ndarray, cfg: dict[str, Any], n_splits: 
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Train the attento/affaticato RandomForest baseline on RLDD")
+    parser = argparse.ArgumentParser(description="Train the attento/affaticato RandomForest on RLDD (optionally + dev set)")
     parser.add_argument("--synthetic", action="store_true", help="fake data, temp checkpoint (smoke test)")
+    parser.add_argument("--with-dev", action="store_true",
+                        help="add attento/affaticato windows from dataset.dev_dir and save leave-one-person-out models (T31)")
     parser.add_argument("--folds", type=int, help="override dataset.n_splits (0 = skip cross-validation)")
     args = parser.parse_args()
     cfg = load_config()
     rc, dc = cfg["rf"], cfg["dataset"]
     t_start = time.time()
 
-    ws = build_windows(synthetic_sessions(cfg)["rldd"], cfg) if args.synthetic else load_windows("rldd", cfg)
-    yb = to_fatigue_binary(ws.y)
-    keep = np.flatnonzero(yb >= 0)
-    ws, y = ws.subset(keep), yb[keep]
+    ws, y, dev_persons = load_training_windows(cfg, with_dev=args.with_dev, synthetic=args.synthetic)
     if len(ws) == 0:
         print(f"no training windows in {dc['rldd_dir']}: run `python -m src.extract_rldd` first (or --synthetic)")
         return
+    if args.with_dev and not dev_persons:
+        print(f"no dev windows found in {dc['dev_dir']}: cannot run --with-dev without T24 dev set")
+        return
     persons = sorted(set(ws.participant))
-    print(f"model=RandomForest  windows={ws.X.shape} -> stats={len(ws)}x{ws.X.shape[-1] * len(STAT_NAMES)}  "
+    source_desc = "synthetic" if args.synthetic else (f"{dc['rldd_dir']}+{dc['dev_dir']}" if args.with_dev else dc["rldd_dir"])
+    print(f"model=RandomForest  source={source_desc}  windows={ws.X.shape} -> stats={len(ws)}x{ws.X.shape[-1] * len(STAT_NAMES)}  "
           f"attento={int((y == 0).sum())} affaticato={int((y == 1).sum())}  persons={len(persons)}")
 
     n_splits = dc["n_splits"] if args.folds is None else args.folds
@@ -164,7 +166,27 @@ def main() -> None:
         print(f"   mean F1 macro {np.mean(f1s):.3f} +/- {np.std(f1s):.3f}  "
               f"(most frequent class {np.mean([r['baseline_f1'] for r in cv]):.3f})")
 
-    print(f"\n== final RandomForest on all {len(persons)} persons")
+    if args.with_dev:
+        pattern = rc["lopo_checkpoint_pattern"]
+        print(f"\n== leave-one-person-out RandomForest ({len(dev_persons)} dev persons)")
+        for p_excl in dev_persons:
+            keep = np.flatnonzero(ws.participant != p_excl)
+            ws_sub, y_sub = ws.subset(keep), y[keep]
+            norm_sub = Normalizer.fit(ws_sub)
+            clf_sub = fit_rf(norm_sub.transform(ws_sub.X, ws_sub.channels), y_sub, cfg)
+            sub_persons = sorted(set(ws_sub.participant))
+            extra_sub = {
+                "n_windows": int(len(ws_sub)), "persons": sub_persons, "excluded_person": p_excl,
+                "rf_cfg": rc, "dataset_cfg": dc, "trained_on": f"{source_desc} without {p_excl}",
+            }
+            out_p = (Path(tempfile.gettempdir()) / f"fatigue_rf_without_{p_excl}_synthetic.joblib" if args.synthetic
+                     else pattern.format(participant=p_excl))
+            saved = save_rf_checkpoint(out_p, clf_sub, norm_sub, extra_sub)
+            reloaded = RandomForestFatiguePredictor(saved)
+            pr = reloaded.predict_proba(ws_sub.X[:128], ws_sub.channels)
+            print(f"   without {p_excl}: {len(ws_sub)} windows -> {saved}  (P in [{pr.min():.2f}, {pr.max():.2f}])")
+
+    print(f"\n== final {'live-demo ' if args.with_dev else ''}RandomForest on all {len(persons)} persons")
     norm = Normalizer.fit(ws)
     clf = fit_rf(norm.transform(ws.X, ws.channels), y, cfg)
     feat_names = window_stat_names(ws.channels)
@@ -174,8 +196,7 @@ def main() -> None:
 
     extra = {
         "cv": cv, "n_windows": int(len(ws)), "persons": persons,
-        "rf_cfg": rc, "dataset_cfg": dc,
-        "trained_on": "synthetic" if args.synthetic else dc["rldd_dir"],
+        "rf_cfg": rc, "dataset_cfg": dc, "trained_on": source_desc, "live_only": bool(args.with_dev),
     }
     if args.synthetic:
         path = save_rf_checkpoint(Path(tempfile.gettempdir()) / "fatigue_rf_synthetic.joblib", clf, norm, extra)
