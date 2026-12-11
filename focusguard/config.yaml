@@ -101,6 +101,7 @@ dataset:
   max_unlabeled_frac: 0.2         # drop windows with more than this fraction of label -1 frames
   change_margin_s: 1.0            # frames closer than this to a label change count as -1 (key-press delay, transitions)
   max_gap_s: 0.5                  # a grid step farther than this from the last real frame counts as -1 (camera hiccup)
+  recompute_temporal: true        # temporal columns are recomputed from raw per-frame features with the current temporal.py and config, so a temporal fix needs no re-extraction
   n_splits: 5                     # GroupKFold by participant inside RLDD (validation for training)
   norm_path: models/norm_stats.json   # z-score stats, computed on training windows only
   channels:                       # model input; derived ones are computed in src/dataset.py, the rest are columns
