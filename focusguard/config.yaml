@@ -95,6 +95,7 @@ rldd:
 dataset:
   rldd_dir: data/rldd             # training: one parquet per RLDD video (src/extract_rldd.py)
   recordings_dir: data/recordings # eval set: our recordings (src/record.py), never used for training or tuning
+  dev_dir: data/dev               # dev set (T24): same protocol, another place; for tuning, never the final number
   fps: 15                         # every session is resampled on a uniform time grid at this rate
   window_s: 3.0                   # window length -> round(window_s * fps) = 45 steps
   step_s: 0.5                     # hop between windows

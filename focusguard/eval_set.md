@@ -120,6 +120,22 @@ La registra chi porta occhiali da vista. **In G1 non è stata registrata**: p01 
 - Durante la settimana si può migliorare il sistema e rimisurarlo **sullo stesso eval set**. Ogni modifica va nel registro con il numero prima e dopo.
 - Le soglie non si tarano guardando i risultati per finestra dell'eval set. Si tarano dal vivo (T05, T06) o su RLDD.
 
+## Dev set (T24): per tarare durante la settimana
+
+I risultati per finestra dell'eval set li abbiamo già visti al checkpoint 3: tarare su quei file gonfierebbe il numero finale. Per questo registriamo un **dev set** con lo stesso protocollo `s1`, ma **in un altro luogo**.
+
+- **Registrare:** `python -m src.record_guided --dev --participant p01 --session s1 --source http://IP:4747/video` salva in `data/dev/` (fuori da git, solo feature, mai video).
+- **Misurare:** `python -m src.evaluate --dev` stampa il report a schermo e non scrive `risultati.md`.
+- **Regola:** soglie, combinazione regole + modello e soglia del modello si scelgono sul dev set (o su RLDD); il dev set si può usare anche per addestrare. L'eval set si rilancia solo per il numero prima/dopo di ogni modifica, che va in `registro.md` ("Cambiato dopo oggi").
+- Stesse persone dell'eval set e stesse abitudini con gli occhiali (p01 e p03 con, p02 e p04 senza): così il dev set non aggiunge volti nuovi; il limite dei 4 volti resta.
+
+| File | Persona | Luogo | Data | Occhiali | Esito |
+| --- | --- | --- | --- | --- | --- |
+| `p01_s1` | p01 |  |  | sì |  |
+| `p02_s1` | p02 |  |  | no |  |
+| `p03_s1` | p03 |  |  | sì |  |
+| `p04_s1` | p04 |  |  | no |  |
+
 ## Limiti dell'eval set (da riportare nel README)
 
 - La fatica è **recitata**: diversa da quella reale di RLDD.

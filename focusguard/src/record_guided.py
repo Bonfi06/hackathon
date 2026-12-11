@@ -2,10 +2,12 @@
 
 No operator needed: every case of the session is shown with a countdown and a beep at each change; the label of
 each frame comes from the schedule (case label during the case, -1 during calibration and the pauses).
-Same file format as src/record.py (per-frame features only, never video) in data/recordings/<id>_<session>.parquet.
+Same file format as src/record.py (per-frame features only, never video) in data/recordings/<id>_<session>.parquet,
+or with --dev in data/dev/ (dev set, T24: same protocol in another place, for tuning; never the final number).
 
 Run:  python -m src.record_guided --participant p01 --session s1 --source http://IP:4747/video
       sessions: s1 (~8.5 min, cases C01-C09 twice), s2 (low light), s3 (glasses). q = stop and save.
+      add --dev to record the dev set instead of the eval set.
 """
 from __future__ import annotations
 
@@ -86,12 +88,15 @@ def main() -> None:
     parser.add_argument("--session", default="s1", choices=sorted(CASE_ORDER))
     parser.add_argument("--source", help="camera index or stream URL (overrides config.yaml)")
     parser.add_argument("--overwrite", action="store_true", help="replace an existing recording")
+    parser.add_argument("--dev", action="store_true", help="save to dataset.dev_dir (dev set) instead of the eval set")
     args = parser.parse_args()
 
     cfg = load_config()
     if args.source is not None:
         cfg["camera"]["source"] = args.source
-    out_path = resolve_path(cfg["record"]["output_dir"]) / f"{args.participant}_{args.session}.parquet"
+    out_dir = cfg["dataset"]["dev_dir"] if args.dev else cfg["record"]["output_dir"]
+    out_path = resolve_path(out_dir) / f"{args.participant}_{args.session}.parquet"
+    print(f"-> {out_path} ({'DEV SET' if args.dev else 'EVAL SET'})")
     if out_path.exists() and not args.overwrite:
         raise SystemExit(f"{out_path} exists: move it away or pass --overwrite")
     sched = build_schedule(args.session)
@@ -123,7 +128,7 @@ def main() -> None:
             continue
         frame = cv2.flip(frame, 1) if cfg["live"]["mirror"] else frame
         cv2.rectangle(frame, (0, 0), (frame.shape[1], 90), (0, 140, 255), -1)
-        put(frame, f"{args.participant} {args.session}: si parte tra {ready_until - time.monotonic():.0f} s", (12, 38),
+        put(frame, f"{'DEV ' if args.dev else ''}{args.participant} {args.session}: si parte tra {ready_until - time.monotonic():.0f} s", (12, 38),
             0.9, (255, 255, 255), 2)
         put(frame, SESSION_NOTES[args.session], (12, 75), 0.6)
         cv2.imshow(win, frame)

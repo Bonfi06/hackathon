@@ -272,14 +272,17 @@ def main() -> None:
     parser.add_argument("--synthetic", action="store_true", help="fake recordings; prints the report, writes nothing")
     parser.add_argument("--checkpoint", help="override model.checkpoint (1D-CNN)")
     parser.add_argument("--rf-checkpoint", help="override rf.checkpoint (RandomForest)")
+    parser.add_argument("--dev", action="store_true",
+                        help="dev set (dataset.dev_dir): prints the report, never touches risultati.md")
     parser.add_argument("--out", default="risultati.md")
     args = parser.parse_args()
     cfg = load_config()
 
+    data_dir = cfg["dataset"]["dev_dir" if args.dev else "recordings_dir"]
     sessions = (synthetic_sessions(cfg)["recordings"] if args.synthetic
-                else load_sessions(cfg["dataset"]["recordings_dir"], cfg))
+                else load_sessions(data_dir, cfg))
     if not sessions:
-        print(f"no recordings in {cfg['dataset']['recordings_dir']}: run src.record following eval_set.md")
+        print(f"no recordings in {data_dir}: run src.record_guided following eval_set.md")
         return
     ws = build_windows(sessions, cfg)
     ws = ws.subset(np.flatnonzero(ws.y != UNLABELED))
@@ -309,13 +312,14 @@ def main() -> None:
     if predictor:
         models_used.append(f"1D-CNN `{ckpt.name}`")
     models_txt = ", ".join(models_used) if models_used else "nessuno"
-    note = (f"Generato da `python -m src.evaluate` il {time.strftime('%Y-%m-%d %H:%M')}, commit `{git_head()}`, "
+    note = (("**DEV SET** (`" + str(data_dir) + "`), non è il numero dell'eval set. " if args.dev else "") +
+            f"Generato da `python -m src.evaluate` il {time.strftime('%Y-%m-%d %H:%M')}, commit `{git_head()}`, "
             f"{len(sessions)} file, {len(ws)} finestre valutate, modelli: {models_txt}.")
     warns = protocol_warnings(sessions, ws, cfg)
     if warns:
         note += "\n\n**Attenzione, registrazioni diverse dal protocollo:**\n" + "\n".join(f"- {w}" for w in warns)
     report = build_report(ws, preds, cfg, note)
-    if args.synthetic:
+    if args.synthetic or args.dev:
         print(report)
     else:
         out = resolve_path(args.out)
