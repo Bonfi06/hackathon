@@ -15,7 +15,7 @@ Systems, all evaluated at the end of each window, exactly as the live demo would
 3. rules + RandomForest: intermediate ML baseline on per-window summary stats (mean/std/min/max); same rule priority
    for distratto and same hysteresis. Skipped if models/fatigue_rf.joblib is missing.
 4. rules + 1D-CNN: every hop the model sees the last window_s seconds; distratto from the raw rules wins, otherwise
-   attento/affaticato from P(affaticato) > model.fatigue_threshold; the same hysteresis on the combined state.
+   rules.combined_raw with model.combine (T32, default "and") and model.fatigue_threshold; the same hysteresis.
    Skipped if models/fatigue_cnn.pt is missing.
 Results go between the evaluate.py markers in risultati.md; text written by hand outside the markers is kept.
 
@@ -39,7 +39,7 @@ from src.config import ROOT, load_config, resolve_path
 from src.dataset import (UNLABELED, WindowSet, _labeled_runs, add_derived_channels, build_windows, load_sessions,
                          resample, synthetic_sessions)
 from src.features import feature_columns
-from src.rules import ATTENTIVE, DISTRACTED, FATIGUED, Hysteresis, RuleClassifier
+from src.rules import ATTENTIVE, DISTRACTED, FATIGUED, Hysteresis, RuleClassifier, combined_raw
 from src.temporal import TemporalState
 
 MAIN_SESSION = "s1"
@@ -84,20 +84,17 @@ def model_track(df: pd.DataFrame, cfg: dict[str, Any], predictor) -> tuple[np.nd
 
 
 def combine(t: np.ndarray, raw_rules: np.ndarray, t_model: np.ndarray, p_model: np.ndarray,
-            cfg: dict[str, Any], threshold: float | None = None) -> np.ndarray:
-    """Stable combined state per frame: distratto from the rules wins, else the latest model output; hysteresis."""
+            cfg: dict[str, Any], threshold: float | None = None, mode: str | None = None) -> np.ndarray:
+    """Stable combined state per frame: rules.combined_raw (model.combine mode, T32) on the latest model output,
+    then hysteresis. Same function as src/live_model.py."""
     thr = float(cfg["model"]["fatigue_threshold"] if threshold is None else threshold)
+    mode = mode or cfg["model"].get("combine", "replace")
     hyst = Hysteresis(cfg["rules"]["hysteresis_s"])
     j = np.searchsorted(t_model, t, side="right") - 1          # latest model output at or before each frame
     out = np.zeros(len(t), int)
     for i in range(len(t)):
-        if raw_rules[i] == DISTRACTED:
-            raw = DISTRACTED
-        elif j[i] >= 0:
-            raw = FATIGUED if p_model[j[i]] > thr else ATTENTIVE
-        else:
-            raw = raw_rules[i]                                  # first window_s seconds: no model output yet
-        out[i] = hyst.update(raw, t[i])
+        p = float(p_model[j[i]]) if j[i] >= 0 else float("nan")   # first window_s seconds: no model output yet
+        out[i] = hyst.update(combined_raw(int(raw_rules[i]), p, mode, thr), t[i])
     return out
 
 

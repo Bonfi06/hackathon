@@ -22,6 +22,40 @@ def raw_state(sig: dict[str, float], cfg: dict[str, Any]) -> int:
     return ATTENTIVE
 
 
+COMBINE_MODES = ("replace", "and", "or", "confident")
+
+
+def combined_raw(raw_rules: int, p_fatigue: float, mode: str, threshold: float) -> int:
+    """T32: raw state of rules + model, shared by src/evaluate.py and src/live_model.py.
+
+    Distratto from the raw rules always wins; with no model output yet (p_fatigue NaN) the rules decide. Then:
+    - replace:   affaticato if P > threshold, else attento (the model replaces the rules on attento/affaticato);
+    - and:       affaticato only if the rules say affaticato and P > threshold (the model can only veto);
+    - or:        affaticato if the rules say affaticato or P > threshold (the model can only add);
+    - confident: the rules decide, the model overrides only when sure: P > threshold -> affaticato,
+                 P < 1 - threshold -> attento (threshold >= 0.5).
+    """
+    if raw_rules == DISTRACTED:
+        return DISTRACTED
+    if p_fatigue != p_fatigue:                    # NaN: no model output yet
+        return raw_rules
+    rules_fat = raw_rules == FATIGUED
+    model_fat = p_fatigue > threshold
+    if mode == "replace":
+        return FATIGUED if model_fat else ATTENTIVE
+    if mode == "and":
+        return FATIGUED if rules_fat and model_fat else ATTENTIVE
+    if mode == "or":
+        return FATIGUED if rules_fat or model_fat else ATTENTIVE
+    if mode == "confident":
+        if model_fat:
+            return FATIGUED
+        if p_fatigue < 1.0 - threshold:
+            return ATTENTIVE
+        return raw_rules
+    raise ValueError(f"model.combine must be one of {COMBINE_MODES}, got {mode!r}")
+
+
 class Hysteresis:
     """A new state is shown only after it has persisted for `min_s` seconds. Shared with the model."""
 

@@ -4,6 +4,7 @@ Every dataset.step_s seconds the model sees the last dataset.window_s seconds of
 derived columns, same resampling as src/dataset.py) and gives P(affaticato). Combined raw state per frame:
 distratto from the raw rules wins, otherwise affaticato if P > model.fatigue_threshold, otherwise attento; then the
 same Hysteresis as the rules. Until the first model output (first window_s seconds) the raw rules are used.
+The combination itself is src.rules.combined_raw with model.combine (T32), shared with src/evaluate.py.
 
 If models/fatigue_cnn.pt is missing the model is simply unavailable and live stays on the rules.
 
@@ -19,7 +20,7 @@ import pandas as pd
 
 from src.config import resolve_path
 from src.dataset import add_derived_channels, resample
-from src.rules import ATTENTIVE, DISTRACTED, FATIGUED, Hysteresis
+from src.rules import ATTENTIVE, DISTRACTED, FATIGUED, Hysteresis, combined_raw
 
 
 class LiveFatigueModel:
@@ -33,6 +34,7 @@ class LiveFatigueModel:
         self.step_s = float(dc["step_s"])
         self.win = int(round(self.window_s * dc["fps"]))
         self.threshold = float(cfg["model"]["fatigue_threshold"])
+        self.combine_mode = str(cfg["model"].get("combine", "replace"))
         self.cal_s = float(cfg["calibration"]["duration_s"])
         self.predictor = None
         self.error = ""
@@ -93,12 +95,8 @@ class LiveFatigueModel:
                 self.p_fatigue = p
                 self.n_predictions += 1
 
-        if raw_rules == DISTRACTED:
-            raw = DISTRACTED
-        elif not np.isnan(self.p_fatigue):
-            raw = FATIGUED if self.p_fatigue > self.threshold else ATTENTIVE
-        else:
-            raw = raw_rules                         # first window_s seconds (or no model): rules only
+        # T32: same combination as src/evaluate.py (model.combine); NaN P = first window_s seconds or no model
+        raw = combined_raw(raw_rules, self.p_fatigue, self.combine_mode, self.threshold)
         return self.hysteresis.update(raw, t)
 
 

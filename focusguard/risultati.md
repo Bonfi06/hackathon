@@ -3,7 +3,7 @@
 Protocollo, metrica e baseline in `eval_set.md`. La parte tra i marcatori è generata da `python -m src.evaluate`; il resto si scrive a mano.
 
 <!-- evaluate.py:start -->
-Generato da `python -m src.evaluate` il 2026-12-11 17:02, commit `073ae13`, 4 file, 2775 finestre valutate, modelli: RF LOPO `fatigue_rf_without_{participant}.joblib`, 1D-CNN LOPO `fatigue_cnn_without_{participant}.pt`.
+Generato da `python -m src.evaluate` il 2026-12-11 17:07, commit `7720543`, 4 file, 2775 finestre valutate, modelli: RF LOPO `fatigue_rf_without_{participant}.joblib`, 1D-CNN LOPO `fatigue_cnn_without_{participant}.pt`.
 
 ## Numero principale (sessione `s1`, 2775 finestre, 4 persone)
 
@@ -11,8 +11,8 @@ Generato da `python -m src.evaluate` il 2026-12-11 17:02, commit `073ae13`, 4 fi
 | --- | --- | --- | --- | --- | --- |
 | classe più frequente (affaticato) | 0.180 | 0.172–0.187 | 0.179–0.181 | 0.369 | 0.180 |
 | rules | 0.879 | 0.810–0.939 | 0.797–0.932 | 0.877 | 0.879 |
-| rules + RandomForest (RLDD + dev) | 0.826 | 0.707–0.921 | 0.742–0.932 | 0.832 | 0.831 |
-| rules + 1D-CNN (RLDD + dev) | 0.752 | 0.611–0.857 | 0.558–0.844 | 0.770 | 0.763 |
+| rules + RandomForest (RLDD + dev) | 0.879 | 0.810–0.939 | 0.797–0.932 | 0.877 | 0.879 |
+| rules + 1D-CNN (RLDD + dev) | 0.857 | 0.793–0.915 | 0.797–0.914 | 0.855 | 0.856 |
 
 ## Differenza rispetto alle regole (bootstrap appaiato)
 
@@ -21,17 +21,17 @@ Generato da `python -m src.evaluate` il 2026-12-11 17:02, commit `073ae13`, 4 fi
 | Sistema | Differenza F1 (sistema − regole) | IC 95% | Ricampionamenti in cui batte le regole |
 | --- | --- | --- | --- |
 | classe più frequente (affaticato) | -0.700 | -0.761 / -0.631 | 0% |
-| rules + RandomForest (RLDD + dev) | -0.053 | -0.140 / -0.009 | 0% |
-| rules + 1D-CNN (RLDD + dev) | -0.127 | -0.217 / -0.068 | 0% |
+| rules + RandomForest (RLDD + dev) | -0.001 | -0.004 / +0.003 | 31% |
+| rules + 1D-CNN (RLDD + dev) | -0.022 | -0.067 / +0.002 | 11% |
 
 ## F1 macro per persona
 
 | Persona | Finestre | classe più frequente (affaticato) | rules | rules + RandomForest (RLDD + dev) | rules + 1D-CNN (RLDD + dev) |
 | --- | --- | --- | --- | --- | --- |
-| p01 | 687 | 0.181 | 0.873 | 0.742 | 0.794 |
-| p02 | 696 | 0.179 | 0.797 | 0.750 | 0.558 |
-| p03 | 696 | 0.179 | 0.932 | 0.932 | 0.844 |
-| p04 | 696 | 0.179 | 0.916 | 0.882 | 0.813 |
+| p01 | 687 | 0.181 | 0.873 | 0.873 | 0.873 |
+| p02 | 696 | 0.179 | 0.797 | 0.797 | 0.797 |
+| p03 | 696 | 0.179 | 0.932 | 0.932 | 0.846 |
+| p04 | 696 | 0.179 | 0.916 | 0.913 | 0.914 |
 
 ## Matrici di confusione (righe = vero, colonne = predetto)
 
@@ -55,31 +55,31 @@ Generato da `python -m src.evaluate` il 2026-12-11 17:02, commit `073ae13`, 4 fi
 
 | vero \ predetto | attento | distratto | affaticato |
 | --- | --- | --- | --- |
-| attento | 568 | 45 | 168 |
-| distratto | 43 | 804 | 123 |
+| attento | 692 | 45 | 44 |
+| distratto | 48 | 804 | 118 |
 | affaticato | 3 | 83 | 938 |
 
 **rules + 1D-CNN (RLDD + dev)**
 
 | vero \ predetto | attento | distratto | affaticato |
 | --- | --- | --- | --- |
-| attento | 454 | 46 | 281 |
-| distratto | 24 | 804 | 142 |
-| affaticato | 64 | 80 | 880 |
+| attento | 692 | 45 | 44 |
+| distratto | 45 | 804 | 121 |
+| affaticato | 67 | 80 | 877 |
 
 ## Per caso (sessione `s1`, % di finestre corrette)
 
 | Caso | Atteso | Finestre | classe più frequente (affaticato) | rules | rules + RandomForest (RLDD + dev) | rules + 1D-CNN (RLDD + dev) |
 | --- | --- | --- | --- | --- | --- | --- |
-| C01 | attento | 392 | 0.000 | 0.977 | 0.819 | 0.658 |
-| C02 | attento | 389 | 0.000 | 0.787 | 0.635 | 0.504 |
+| C01 | attento | 392 | 0.000 | 0.977 | 0.977 | 0.977 |
+| C02 | attento | 389 | 0.000 | 0.787 | 0.794 | 0.794 |
 | C03 | distratto | 248 | 0.000 | 0.815 | 0.815 | 0.815 |
 | C04 | distratto | 240 | 0.000 | 0.971 | 0.971 | 0.971 |
 | C05 | distratto | 244 | 0.000 | 1.000 | 1.000 | 1.000 |
 | C06 | distratto | 238 | 0.000 | 0.525 | 0.525 | 0.525 |
 | C07 | affaticato | 392 | 1.000 | 0.878 | 0.870 | 0.816 |
 | C08 | affaticato | 240 | 1.000 | 1.000 | 1.000 | 0.875 |
-| C09 | affaticato | 392 | 1.000 | 0.911 | 0.911 | 0.893 |
+| C09 | affaticato | 392 | 1.000 | 0.911 | 0.911 | 0.885 |
 
 ## Latenza (T26): secondi dall'inizio del caso allo stato giusto
 
@@ -88,15 +88,15 @@ Mediana dei secondi tra il bip che apre il caso e il primo frame in cui lo stato
 | Sistema | attento | distratto | affaticato |
 | --- | --- | --- | --- |
 | rules | 8.6 s (4) | 5.6 s (8) | 2.1 s (8) |
-| rules + RandomForest (RLDD + dev) | 15.7 s (mai 1/4) | 5.6 s (8) | 1.7 s (8) |
-| rules + 1D-CNN (RLDD + dev) | 14.0 s (mai 1/4) | 5.6 s (8) | 1.2 s (8) |
+| rules + RandomForest (RLDD + dev) | 8.6 s (4) | 5.6 s (8) | 2.1 s (8) |
+| rules + 1D-CNN (RLDD + dev) | 8.6 s (4) | 5.6 s (8) | 3.0 s (8) |
 
 | Caso | Atteso | rules | rules + RandomForest (RLDD + dev) | rules + 1D-CNN (RLDD + dev) |
 | --- | --- | --- | --- | --- |
-| C02 | attento | 8.6 s (4) | 15.7 s (mai 1/4) | 14.0 s (mai 1/4) |
+| C02 | attento | 8.6 s (4) | 8.6 s (4) | 8.6 s (4) |
 | C03 | distratto | 7.1 s (4) | 7.1 s (4) | 7.1 s (4) |
 | C04 | distratto | 3.6 s (4) | 3.6 s (4) | 3.6 s (4) |
-| C09 | affaticato | 2.1 s (8) | 1.7 s (8) | 1.2 s (8) |
+| C09 | affaticato | 2.1 s (8) | 2.1 s (8) | 3.0 s (8) |
 
 ## Casi limite (`s2` luce scarsa, `s3` occhiali): a parte, non entrano nel numero principale
 
@@ -121,6 +121,8 @@ Ogni modifica è stata scelta su dati di taratura o sul dev set (`aula_2`), poi 
 | T30 (fuori schermo continuo > 2 s = distratto) | 0,890 | **0,879** | C03 72% → 81%, C04 90% → 97%, C06 45% → 53%; distratto in 5,6 s invece di 6,5 s; C09 93% → 91% |
 
 **Modelli dopo T31** (RLDD + dev set, un modello per persona addestrato senza di lei, leave-one-person-out): regole + RF 0,827 → **0,826**, regole + 1D-CNN 0,775 → **0,752**. Sul dev set lo stesso schema migliorava (RF +0,014, 1D-CNN +0,023), sull'eval set no: la 1D-CNN aggiunge falsi allarmi sugli attenti (257 → 281 finestre) e perde finestre di fatica (19 → 64). Con 4 persone il segno del miglioramento può cambiare da un set all'altro: aggiungere la nostra fatica recitata non basta a chiudere il divario con le regole, che ora è dimostrato anche per la 1D-CNN (differenza −0,127, IC −0,217 / −0,068).
+
+**Combinazione regole + modello (T32).** Fino a T31 il modello sostituiva le regole su attento/affaticato (`replace`). Sul dev set abbiamo provato 4 modi × soglie 0,5–0,95 (`and`, `or`, `confident`, `replace`): **nessuno batte le regole** (0,890); il meno dannoso è `and` con soglia 0,5 (affaticato solo se regole **e** modello sono d'accordo: il modello può solo togliere un affaticato delle regole), 1D-CNN 0,875 e RF 0,885. Rilancio sull'eval set con `and`: regole + RF 0,826 → **0,879** (differenza −0,001, in pratica il RF non contraddice mai le regole), regole + 1D-CNN 0,752 → **0,857** (differenza −0,022, IC −0,067 / +0,002: toglie un po' di fatica vera a p03, 0,932 → 0,846). Conclusione: con i dati che abbiamo il modello non aggiunge informazione alle regole; nella demo il tasto `m` ora usa la stessa combinazione `and`.
 
 Con T37 + T30 anche i sistemi con modello salgono (regole + RF 0,827, regole + 1D-CNN 0,775), perché distratto lo decidono le regole; la differenza rispetto alle regole resta la stessa (−0,052 e −0,104).
 
