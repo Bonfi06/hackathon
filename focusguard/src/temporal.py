@@ -59,6 +59,7 @@ class TemporalState:
         self._closed_frames = 0
         self._closed_since: float | None = None
         self._last_long_closure_t = -1e9
+        self._last_head_drop_t = -1e9
         self._yawn_since: float | None = None
         self._fallen_since: float | None = None
         self._last_yawn_t = -1e9
@@ -252,6 +253,11 @@ class TemporalState:
         self.head_drop_win.add(t, 1.0 if dropped else 0.0)
         head_drop = (self.head_drop_win.mean() >= tc["head_drop_fraction"]
                      and self.head_drop_win.count() > 1)
+        if head_drop:
+            self._last_head_drop_t = t
+        # T39: seconds since the last sign of fatigue (prolonged closure, counted yawn, head drop). PERCLOS and the
+        # yawn count look back 60 s; rules.fatigued_recovery_s uses this to go back to attento sooner.
+        fatigue_quiet_s = t - max(self._last_long_closure_t, self._last_yawn_t, self._last_head_drop_t)
 
         blink_window_min = tc["blink_window_s"] / 60.0
         elapsed_min = max((t - self._start_t) / 60.0, 1e-6)
@@ -266,13 +272,14 @@ class TemporalState:
             "yawns": float(self.yawn_events.count()),
             "long_closure_recent": float(t - self._last_long_closure_t <= tc["long_closure_memory_s"]),
             "head_drop": float(head_drop),
+            "fatigue_quiet_s": float(fatigue_quiet_s),
             "calibrated": float(self.calibrated),
             "ear_closed_thr": float(self.ear_closed),
         }
 
 
 TEMPORAL_COLUMNS = ["eyes_closed", "off_screen", "face_absent_s", "perclos", "blinks_per_min",
-                    "offscreen_pct", "offscreen_run_s", "yawns", "long_closure_recent", "head_drop", "calibrated", "ear_closed_thr"]
+                    "offscreen_pct", "offscreen_run_s", "yawns", "long_closure_recent", "head_drop", "fatigue_quiet_s", "calibrated", "ear_closed_thr"]
 
 
 if __name__ == "__main__":

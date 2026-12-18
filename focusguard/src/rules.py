@@ -18,6 +18,10 @@ def raw_state(sig: dict[str, float], cfg: dict[str, Any]) -> int:
         return DISTRACTED
     if (sig["perclos"] > r["fatigued_perclos"] or sig["long_closure_recent"] >= 0.5
             or sig["yawns"] >= r["fatigued_yawns"] or sig["head_drop"] >= 0.5):
+        # T39: PERCLOS and yawns look back 60 s; with no sign of fatigue for fatigued_recovery_s, back to attento
+        recovery_s = r.get("fatigued_recovery_s", 0.0)       # 0 = rule off
+        if recovery_s > 0 and sig.get("fatigue_quiet_s", 0.0) > recovery_s:
+            return ATTENTIVE
         return FATIGUED
     return ATTENTIVE
 

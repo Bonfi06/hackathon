@@ -71,6 +71,7 @@ rules:
   distracted_face_absent_s: 1.5   # T06: was 3; longest face dropout while attentive was 0.2 s
   fatigued_perclos: 0.15          # PERCLOS over 60 s (attentive max measured: 0.10)
   fatigued_yawns: 2               # yawns in the last temporal.yawn_window_s (60 s)
+  fatigued_recovery_s: 10         # T39: no prolonged closure, yawn or head drop for this long = back to attento (0 = off; dev set 8/10/15/20 s: red -> green in ~10 s instead of 40-50 s, F1 0.917 -> 0.916)
   hysteresis_s: 1.5               # a new state must persist this long before it is shown (T06: was 2, no flicker at 1.5)
 
 live:

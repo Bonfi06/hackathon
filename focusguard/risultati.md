@@ -196,6 +196,7 @@ Conseguenza per la demo: le **regole** restano il sistema principale (tasto `b`)
 
 - **Distratto arrivava dopo 6,5 s** (C04 girarsi 6,5 s, C03 telefono 8,3 s): era il ritardo della regola sul 50% di frame fuori schermo negli ultimi 10 s, più 1,5 s di isteresi. Con T30 (fuori schermo continuo per più di 2 s) scende a **5,6 s** (C04 3,6 s, C03 7,1 s); sul dev set da 6,5 a 3,5 s.
 - **Il ritorno ad attento è lento** (8,6 s con le regole, 11–13 s con i modelli): dopo una distrazione la finestra di 10 s deve svuotarsi, e i modelli aggiungono falsi allarmi di fatica.
+- **Il ritorno ad attento dopo la fatica non è nel protocollo** (dopo la fatica viene sempre distratto). Misurato sul dev set attaccando a ogni caso 90 s di lettura (C01) della stessa persona: prima di T39 il rosso restava 40–50 s (PERCLOS e sbadigli su 60 s); con T39 (`fatigued_recovery_s` = 10 s) torna verde in circa 10 s. Dettagli nel registro.
 - **La latenza conta solo la prima volta** che lo stato è giusto: prima di T37, in C09 le regole arrivavano ad affaticato dopo 2,1 s ma poi lo perdevano (61% di finestre corrette) perché vinceva distratto; con T37 il 91–93% delle finestre è corretto. Latenza e percentuale per caso vanno lette insieme.
 
 ## Limiti emersi
