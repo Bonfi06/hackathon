@@ -47,8 +47,19 @@ def draw_ear_plot(frame: np.ndarray, history: deque, ear_thr: float, origin: tup
 
 def put(frame: np.ndarray, text: str, org: tuple[int, int], scale: float = 0.6,
         color: tuple[int, int, int] = (255, 255, 255), thick: int = 1) -> None:
-    cv2.putText(frame, text, org, cv2.FONT_HERSHEY_SIMPLEX, scale, (0, 0, 0), thick + 2, cv2.LINE_AA)
+    """Text with a drop shadow. The shadow has the same thickness as the text and is only shifted: in OpenCV 5
+    the glyph advance grows with the thickness, so a thicker black outline drifts away from the text along the line."""
+    d = max(1, round(2 * scale))
+    cv2.putText(frame, text, (org[0] + d, org[1] + d), cv2.FONT_HERSHEY_SIMPLEX, scale, (0, 0, 0), thick, cv2.LINE_AA)
     cv2.putText(frame, text, org, cv2.FONT_HERSHEY_SIMPLEX, scale, color, thick, cv2.LINE_AA)
+
+
+def shade(frame: np.ndarray, x0: int, y0: int, x1: int, y1: int, alpha: float = 0.55) -> None:
+    """Darken a rectangle in place so the text on it reads on any background."""
+    h, w = frame.shape[:2]
+    x0, y0, x1, y1 = max(0, x0), max(0, y0), min(w, x1), min(h, y1)
+    if x1 > x0 and y1 > y0:
+        frame[y0:y1, x0:x1] = (frame[y0:y1, x0:x1] * (1.0 - alpha)).astype(np.uint8)
 
 
 def draw_hud(frame: np.ndarray, feats: dict[str, float], sig: dict[str, float], state: int, state_since: float,
@@ -60,7 +71,8 @@ def draw_hud(frame: np.ndarray, feats: dict[str, float], sig: dict[str, float], 
     cv2.rectangle(frame, (0, 0), (w, 56), color, -1)
     put(frame, labels[state].upper(), (16, 42), 1.3, (255, 255, 255), 3)
     put(frame, f"{fps:4.1f} fps", (w - 120, 36), 0.6)
-    # Signals
+    # Signals, on a dark panel
+    shade(frame, 0, 60, 380, 60 + 5 * 24 + 8)
     y = 84
     def fmt(v: float) -> str:
         return "--" if np.isnan(v) else f"{v:.2f}"
